@@ -15,7 +15,7 @@ export const PRICES = {
   kabeljauw: [300, 8.99], kalfsvlees: [400, 9.99], kalkoenrollade: [700, 9.49], witloof: [500, 1.99], sla: [300, 1.29], scampi: [400, 7.99], spinazie: [450, 1.49], kidneybonen: [250, 0.89], mais: [285, 0.99],
   chocomelk: [1000, 1.79], hambeleg: [150, 2.99], kipbeleg: [150, 2.79],
   ei: [12, 3.99], melk: [1000, 1.19], skyr: [450, 2.49], yoghurt: [500, 1.49], kookroom: [200, 1.29],
-  boter: [250, 2.99], pudding: [1, 1.49], alprovanille: [4, 2.49], kaas: [300, 3.49], baguette: [1, 1.10], soep: [1000, 2.99],
+  boter: [250, 2.99], nutella: [400, 4.49], pudding: [1, 1.49], alprovanille: [4, 2.49], kaas: [300, 3.49], baguette: [1, 1.10], soep: [1000, 2.99],
   ovenfriet: [1000, 2.99], kalfsschenkel: [600, 11.99], bloem: [1000, 0.99],
   brood: [20, 2.49], havermout: [500, 1.49], granola: [375, 3.49], chocogranola: [500, 3.99], rijstwafel: [16, 1.39], wrap: [6, 2.29],
   rijst: [1000, 3.29], pasta: [500, 1.49], mie: [250, 1.79], kokosmelk: [400, 1.99], currypasta: [100, 2.99],

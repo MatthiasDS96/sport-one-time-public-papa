@@ -1,8 +1,8 @@
 // Vrije modus: eten zelf ingeven t.o.v. een dagbudget; het weekmenu blijft als voorstel.
-import { h, icon, ring, progress, nl, sheet, toast, weekHead, choices, segmented, foodTabs, decimal, numInput, submit, toggleIn } from '../ui.js';
+import { h, icon, ring, bar, progress, nl, sheet, toast, weekHead, choices, segmented, foodTabs, decimal, numInput, submit, toggleIn } from '../ui.js';
 import * as fs from '../nutrition/food-store.js';
 import * as ts from '../training/training-store.js';
-import { MEALS, unitsFor, SNACK_MAX, treats, treatKcal, treatNudge, mealAt, freeBudget, freeTotals, matchFoods, portion, dayAllowance, suggest, mealFor, stomachTips, estimate, ESTIMATE_KINDS, ESTIMATE_SIZES, ESTIMATE_EXTRAS } from '../nutrition/free.js';
+import { MEALS, unitsFor, SNACK_MAX, recount, treats, treatKcal, treatNudge, mealAt, freeBudget, freeTotals, matchFoods, portion, dayAllowance, suggest, mealFor, stomachTips, estimate, ESTIMATE_KINDS, ESTIMATE_SIZES, ESTIMATE_EXTRAS } from '../nutrition/free.js';
 import { SLOTS, SLOT_LABELS, recipeById, entryMacros, recipeMacros, available, piecesOf, eatenPortion, PORTION_SIZES, recipeFoods } from '../nutrition/planner.js';
 import { recipeLink } from './recipes.js';
 import { searchProducts } from '../nutrition/off.js';
@@ -27,6 +27,7 @@ export function freeFood(date, rerender) {
       h('div', { class: 'summary-side' },
         h('div', { class: 'big-note' }, left >= 0 ? h('span', {}, h('b', {}, nl(left)), ' kcal over')
           : h('span', { class: 'warn' }, h('b', {}, nl(-left)), ' kcal te veel')),
+        bar('Eiwit', tot.p, t.protein, 'var(--accent)'),
         h('div', { class: 'small muted' }, b.bonus ? `Inclusief +${nl(b.bonus)} kcal voor extra beweging (de helft van ${nl(b.burned)}).` : 'Extra beweging (wandelen, sport) geeft je wat meer budget.'),
         a.adj ? h('div', { class: 'small muted' }, `${a.adj < 0 ? '−' : '+'}${nl(Math.abs(a.adj))} kcal omdat je eerder deze week ${a.adj < 0 ? 'meer' : 'minder'} at dan je budget.`) : null,
         snacks > SNACK_MAX && !fs.foodSettings().treat ? h('div', { class: 'small warn' }, `${snacks} keer snoep, chips of koek vandaag: probeer hoogstens ${SNACK_MAX}. Een pudding, een boterham met hesp of een glas chocomelk mag gerust.`) : null)),
@@ -35,7 +36,7 @@ export function freeFood(date, rerender) {
   for (const [meal, label] of MEALS) {
     const mine = items.map((x, i) => [x, i]).filter(([x]) => (x.meal || 'tussendoor') === meal);
     if (!mine.length) continue;
-    out.push(mine.map(([x, i]) => row({ slot: label, name: x.name, done: true, meta: `${nl(x.kcal)} kcal`,
+    out.push(mine.map(([x, i]) => row({ slot: label, name: x.name, done: true, meta: kcalP(x),
       target: () => editSheet(date, i, rerender), remove: () => { fs.removeFood(date, i); rerender(); } })));
   }
   out.push(h('button', { class: 'btn primary wide', onclick: () => foodSheet(date, rerender) }, icon('plus'), 'Eten toevoegen'),
@@ -46,13 +47,17 @@ export function freeFood(date, rerender) {
   return out.flat(Infinity).filter(Boolean);
 }
 
+/** "480 kcal · 12 g eiwit" (eiwit enkel als het gekend is); in een voorbeeldvak met het getal vet. */
+const kcalP = (m) => `${nl(m.kcal)} kcal${m.p ? ` · ${m.p} g eiwit` : ''}`;
+const showKcal = (el, m) => el.replaceChildren(h('b', {}, nl(m.kcal)), ` kcal · ${m.p || 0} g eiwit`);
+
 /** Maaltijd die past bij het huidige uur. */
 const mealNow = () => { const n = new Date(); return mealAt(n.getHours() + n.getMinutes() / 60); };
 
 /** Voedingsmiddel met één tik toevoegen (standaardportie, zoals in het zoekblad); beide modi. */
 function quickAdd(date, x, meal, rerender) {
   const unit = x.u || 'g';
-  const item = portion(x, x.per && unit === 'g' ? x.g || 100 : 1, unit);
+  const item = portion(x, x.per && unit === 'g' ? x.g || 100 : x.n || 1, unit);
   fs.addFood(date, item, meal, x);
   toast(`Toegevoegd: ${item.name}`); rerender();
 }
@@ -121,7 +126,7 @@ function suggestions(date, items, left, rerender) {
       const sized = r.type === 'hoofd' || piecesOf(r, e.factor);
       const check = h('button', { class: 'check', 'aria-label': 'Gegeten', onclick: () => (sized ? portionSheet(r, (e.factor || 1) * s.factor, eat)
         : eat({ name: r.name, kcal: k(m.kcal), p: k(m.p), c: k(m.c), f: k(m.f) })) }, icon('check'));
-      return row({ check, slot: label, name: r.name, meta: `${nl(k(m.kcal))} kcal`,
+      return row({ check, slot: label, name: r.name, meta: kcalP({ kcal: k(m.kcal), p: k(m.p) }),
         target: recipeLink(r.id, Math.round((e.factor || 1) * s.factor * 100) / 100), remove,
         action: h('button', { class: 'icon-btn', 'aria-label': 'Iets anders kiezen', onclick: () => recipeSheet(plan, date, sl, rerender) }, icon('swap')) });
     })];
@@ -157,7 +162,7 @@ function portionSheet(r, factor, add) {
   let size = 1, n = pc?.n, kcal = pc && (fs.pieceKcal(pc.id) ?? pc.kcal), airfryer = fs.usesAirfryer();
   const item = () => eatenPortion(fs.withAmounts(r), factor, { size, n, kcal, airfryer }); // eigen hoeveelheden (Recept) tellen mee
   const preview = h('div', { class: 'big-note' }), err = h('div', { class: 'error' });
-  const show = () => preview.replaceChildren(h('b', {}, nl(item().kcal)), ' kcal');
+  const show = () => showKcal(preview, item());
   const num = pc && numInput(kcal, 'kcal');
   num?.addEventListener('input', () => { kcal = decimal(num.value) || 0; show(); });
   show();
@@ -177,18 +182,24 @@ function portionSheet(r, factor, add) {
     })));
 }
 
-
-/** Ingegeven eten aanpassen: naam, kcal, eiwit en de maaltijd. */
+/** Ingegeven eten aanpassen: naam, kcal, eiwit, de maaltijd en bij iets per stuk (boterhammen) het aantal: kcal en eiwit rekenen mee. */
 function editSheet(date, index, rerender) {
   const x = fs.dayLog(date).food?.[index];
   if (!x) return;
-  let meal = x.meal || 'tussendoor';
+  let meal = x.meal || 'tussendoor', n = x.n;
   const f = foodFields(x);
+  const count = x.count && n ? h('div', { class: 'label' }, `Aantal ${x.count[1]}`, stepper((d) => {
+    if (d && n + d >= 1) {
+      const y = recount({ name: f.inputs.name.value, kcal: decimal(f.inputs.kcal.value) || 0, p: decimal(f.inputs.p.value) || 0, n }, n + d);
+      n = y.n; f.inputs.name.value = y.name; f.inputs.kcal.value = String(y.kcal); f.inputs.p.value = y.p ? String(y.p) : '';
+    }
+    return `${n} ${n === 1 ? x.count[0] : x.count[1]}`;
+  }, 1)) : null;
   const err = h('div', { class: 'error' });
   const close = sheet('Aanpassen', h('div', { class: 'form' },
     h('div', { class: 'label' }, 'Maaltijd', segmented(MEALS, (m) => meal === m, (m) => { meal = m; })),
-    f.fields, err,
-    submit('Bewaren', err, () => { fs.updateEaten(date, index, f.value(), meal); close(); toast('Aangepast'); rerender(); })));
+    count, f.fields, err,
+    submit('Bewaren', err, () => { fs.updateEaten(date, index, { ...f.value(), ...(n ? { n } : {}) }, meal); close(); toast('Aangepast'); rerender(); })));
 }
 
 /** Velden naam, kcal en eiwit (zelf invullen, aanpassen, eigen product); `value()` = { name, kcal, p } zoals ingetypt. */
@@ -196,7 +207,7 @@ export function foodFields(x = {}, label = 'Wat', placeholder = '') {
   const name = h('input', { type: 'text', placeholder, value: typeof x.name === 'string' ? x.name : '' });
   const kcal = numInput(x.kcal ?? '', 'kcal'), p = numInput(x.p || '', 'optioneel');
   return { fields: [h('label', {}, label, name), h('div', { class: 'two' }, h('label', {}, 'Kcal', kcal), h('label', {}, 'Eiwit (g)', p))],
-    value: () => ({ name: name.value, kcal: kcal.value, p: p.value }) };
+    inputs: { name, kcal, p }, value: () => ({ name: name.value, kcal: kcal.value, p: p.value }) };
 }
 
 /**
@@ -214,7 +225,7 @@ function foodSheet(date, rerender) {
     fs.addFood(date, item, v.meal, food);
     close(); toast('Toegevoegd'); rerender();
   };
-  const sub = (x) => `${nl(x.k)} kcal${x.per ? ' per 100 g' : ''}`;
+  const sub = (x) => `${nl(x.k)} kcal${x.per ? ' per 100 g' : ''}${x.p ? ` · ${String(x.p).replace('.', ',')} g eiwit` : ''}`;
   const option = (x) => ({ title: x.name, sub: sub(x), onClick: () => amount(x) });
   const backBtn = () => h('button', { class: 'btn ghost', onclick: () => list() }, icon('back'), 'Terug');
 
@@ -257,8 +268,8 @@ function amountForm(food, add) {
   const err = h('div', { class: 'error' });
   const units = unitsFor(food), piece = units.find(([id]) => id === 'stuk');
   let unit = food.u || (piece ? 'stuk' : 'g');
-  let n = food.per ? (unit === 'g' ? food.g : 1) : 1;
-  const show = () => preview.replaceChildren(h('b', {}, nl(portion(food, n, unit).kcal)), ' kcal');
+  let n = food.per ? (unit === 'g' ? food.g : 1) : food.n || 1;
+  const show = () => showKcal(preview, portion(food, n, unit));
   const num = numInput(n);
   num.addEventListener('input', () => { n = decimal(num.value) || 0; show(); });
   const d = food.count ? 1 : 0.5; // per stuk (wraps) of per halve portie
@@ -282,7 +293,7 @@ function amountForm(food, add) {
 function estimateForm(kind, add) {
   const v = { size: 1, extras: [] };
   const preview = h('div', { class: 'big-note' });
-  const show = () => preview.replaceChildren(h('b', {}, nl(estimate(kind, v.size, v.extras).kcal)), ' kcal');
+  const show = () => showKcal(preview, estimate(kind, v.size, v.extras));
   const extra = (id) => {
     const b = h('button', { type: 'button', class: 'chip-btn', onclick: () => { v.extras = toggleIn(v.extras, id); b.classList.toggle('on'); show(); } }, ESTIMATE_EXTRAS[id].title);
     return b;

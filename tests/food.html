@@ -88,6 +88,15 @@ f.onload = async () => {
     sheet().querySelector('[aria-label=Sluiten]').click(); await sleep(350);
     await click('Kleine baguette met hesp', doc.getElementById('main'));
     check('snel toevoegen', names().includes('Kleine baguette met hesp'), names().at(-1));
+    // 4c. boterhammen: snel toevoegen = 3 stuks, daarna aantal aanpassen (kcal en eiwit rekenen mee)
+    type(doc.querySelector('#main .card input[type=search]'), 'nutella'); await sleep(200);
+    await click('Witte boterham met Nutella', doc.getElementById('main'));
+    const bread = () => [...doc.querySelectorAll('#main .meal.done')].find((m) => m.querySelector('.meal-name').textContent.startsWith('Witte boterham met Nutella'));
+    check('boterhammen: standaard 3', bread()?.querySelector('.meal-name').textContent.endsWith('× 3'), bread()?.textContent);
+    bread().querySelector('.meal-body').click(); await sleep(350);
+    sheet().querySelector('[aria-label=Meer], .stepper button:last-child').click(); await sleep(100);
+    await click('Bewaren', sheet());
+    check('boterhammen: 4 stuks, 640 kcal', /× 4/.test(bread()?.textContent) && /640 kcal/.test(bread()?.textContent), bread()?.textContent);
     await click('Dag volledig ingegeven');
     check('dag afgesloten', doc.getElementById('main').innerText.includes('Dag afgesloten') && !btn('Dag volledig ingegeven'));
     await click('Dag weer openen');

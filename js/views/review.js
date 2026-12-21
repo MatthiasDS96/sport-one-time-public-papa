@@ -38,6 +38,7 @@ export function renderReview(rerender, mondayParam) {
       tile(st.logged ? `${st.onTarget}/${st.logged}` : '–', 'dagen kcal ok')),
     h('div', { class: 'stats-row' },
       tile(st.logged ? nl(st.kcal) : '–', `gem. kcal${st.logged ? ` (doel ${nl(st.budget)})` : ''}`),
+      tile(st.logged ? `${st.p} g` : '–', 'gem. eiwit'),
       tile(st.fatGrams != null ? `± ${nl(Math.max(0, st.fatGrams))} g` : '–', 'vet verloren')));
 
   if (r.wins.length) page.append(h('h2', { class: 'section' }, 'Wat goed ging'), list(r.wins, 'check', 'accent'));
@@ -50,7 +51,7 @@ export function renderReview(rerender, mondayParam) {
       const cls = !f.logged ? 'muted' : f.kcal > f.budget * OVER ? 'warn' : f.kcal < f.budget * UNDER ? 'muted' : '';
       const tr = tOn.has(d) ? (ts.isDone(tOn.get(d)) ? ' · training' : tOn.get(d) === 'planned' ? '' : ' · training gemist') : '';
       return fact(`${dayShort(dayIndex(d))} ${shortDate(d)}${tr}`,
-        h('span', { class: cls }, f.logged ? `${nl(f.kcal)} kcal` : 'niets ingegeven'));
+        h('span', { class: cls }, f.logged ? `${nl(f.kcal)} kcal · ${f.p} g eiwit` : 'niets ingegeven'));
     })));
   }
   page.append(h('p', { class: 'hint' }, `Kcal zijn schattingen, zeker bij zelf opgezochte maaltijden. Daarom telt een dag tot ${Math.round((OVER - 1) * 100)} % boven je doel nog als "ok". Kijk vooral naar de trend over meerdere weken en naar je gewicht.`));

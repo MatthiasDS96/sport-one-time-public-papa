@@ -85,7 +85,7 @@ function ingredientSheet(r, ing, i, factor, portions, done) {
   const base = r.base?.[i] || r.ingredients[i];
   const option = (x) => {
     const m = recipeMacros({ ...r, exact: null, ingredients: r.ingredients.map((e, j) => (j === i ? [x, swapAmount(base[0], x, base[1])] : e)) }, factor);
-    return { title: FOODS[x].n, sub: `${x === ing.orig ? 'Origineel · ' : ''}${nl(m.kcal)} kcal per portie`,
+    return { title: FOODS[x].n, sub: `${x === ing.orig ? 'Origineel · ' : ''}${nl(m.kcal)} kcal · ${m.p} g eiwit per portie`,
       onClick: () => { fs.setSwap(r.id, ing.orig, ing.id, x); finish(`${FOODS[x].n} in de plaats van ${FOODS[ing.id].n}`); } };
   };
   const opts = [...(ing.orig !== ing.id ? [ing.orig] : []), ...swapOptions(ing.orig).filter((x) => x !== ing.id)];

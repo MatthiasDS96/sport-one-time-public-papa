@@ -19,11 +19,11 @@ const AARDAPPELEN = 'Schil de aardappelen, snijd ze in stukken van 4 cm, zet ze 
 export const RECIPES = [
   // =========================== ONTBIJT ===========================
   {
-    id: 'boterhammen-chocomelk', name: '3 witte boterhammen met een glas chocomelk', type: 'ontbijt',
+    id: 'boterhammen-chocomelk', name: '3 witte boterhammen met Nutella en een glas chocomelk', type: 'ontbijt',
     minutes: 3, quick: true, favorite: true, fixed: ['brood'],
-    ingredients: [['brood', 3], ['boter', 10], ['chocomelk', 250]],
-    steps: ['Besmeer de boterhammen dun met boter.', 'Schenk er een glas (25 cl) chocomelk bij.'],
-    tip: 'Dun smeren scheelt: een dikke laag boter is al snel 50 kcal per boterham. Choco of confituur erop? Voeg dat apart toe bij Vandaag.',
+    ingredients: [['brood', 3], ['nutella', 36], ['chocomelk', 250]],
+    steps: ['Smeer een dun laagje Nutella op de boterhammen (± 12 g per boterham).', 'Schenk er een glas (25 cl) chocomelk bij.'],
+    tip: 'Dun smeren scheelt: een dikke laag Nutella is al snel 120 kcal per boterham. Meer of minder boterhammen? Pas het aantal aan bij Vandaag.',
   },
   {
     id: 'boterhammen-hesp-kaas', name: 'Boterhammen met hesp en kaas', type: 'ontbijt',

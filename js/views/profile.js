@@ -1,5 +1,5 @@
 import {
-  h, icon, nl, toast, dateInput, pageHead, tile, fact, segmented, toggleIn, WEEKDAYS, decimal, numInput, listRow, submit,
+  h, icon, nl, toast, dateInput, pageHead, macroTiles, fact, segmented, toggleIn, WEEKDAYS, decimal, numInput, listRow, submit,
 } from '../ui.js';
 import * as store from '../store.js';
 import * as fs from '../nutrition/food-store.js';
@@ -107,7 +107,7 @@ export function renderProfile(rerender) {
 
     h('div', { class: 'card' },
       h('h2', {}, 'Jouw dagdoel'),
-      h('div', { class: 'stats-row' }, tile(nl(t.kcal), 'kcal per dag')),
+      macroTiles({ kcal: t.kcal, p: t.protein, c: t.carbs, f: t.fat }),
       h('div', { class: 'facts' },
         fact('Ruststofwisseling', `${nl(t.bmr)} kcal`),
         fact('Onderhoud (met activiteit)', `${nl(t.maintenance)} kcal · ${STEPS[s.profile.steps ?? 'mid'].short.toLowerCase()} stappen + ${s.profile.trainingDays ?? 3} trainingen`),

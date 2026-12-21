@@ -2,7 +2,7 @@
 import { FOODS } from '../js/data/foods.js';
 import { RECIPES } from '../js/data/recipes.js';
 import { targets, ageOn, goalEta } from '../js/nutrition/calc.js';
-import { treats, isTreat, treatKcal, treatNudge, isGoodSnack, freeBudget, freeWeek, matchFoods, mealAt, fromProduct, portion, unitsFor, dayAllowance, suggest, mealFor, eatenItem, stomachTips } from '../js/nutrition/free.js';
+import { treats, isTreat, treatKcal, treatNudge, isGoodSnack, freeBudget, freeWeek, matchFoods, mealAt, fromProduct, portion, unitsFor, dayAllowance, suggest, mealFor, eatenItem, stomachTips, recount } from '../js/nutrition/free.js';
 import { QUICK_FOODS } from '../js/data/quick-foods.js';
 import {
   generateWeek, recipeMacros, factorFor, roundAmount, scaledIngredients, shoppingList, dayTotals,
@@ -68,7 +68,7 @@ test('recepten hebben realistische kcal', () => {
   for (const r of RECIPES) {
     const m = recipeMacros(r);
     if (r.type === 'hoofd') ok(m.kcal >= (r.lunch ? 400 : 450) && m.kcal <= (r.lunch ? 750 : 700), `${r.id}: ${m.kcal} kcal`);
-    if (r.type === 'ontbijt') ok(m.kcal >= 350 && m.kcal <= 550, `${r.id}: ${m.kcal} kcal`);
+    if (r.type === 'ontbijt') ok(m.kcal >= 350 && m.kcal <= 650, `${r.id}: ${m.kcal} kcal`); // 3 boterhammen met Nutella en chocomelk ± 630
     if (r.type === 'snack') ok(m.kcal >= 100 && m.kcal <= 260, `${r.id}: ${m.kcal} kcal`);
     ok(r.steps.length >= 1, `${r.id} heeft geen stappen`);
   }
@@ -590,7 +590,7 @@ test('recept aanpassen: schalen, eigen hoeveelheden en vervangen', () => {
 });
 
 test('zoeken: vaste dingen, gerechten van de app, portie, product per 100 g', () => {
-  for (const q of ['baguette hesp', 'baguette kaas', 'soep', 'pudding vanille', 'chocomelk', 'witte boterhammen']) ok(matchFoods(q, QUICK_FOODS).length, q);
+  for (const q of ['baguette hesp', 'baguette kaas', 'soep', 'pudding vanille', 'chocomelk', 'witte boterham', 'nutella']) ok(matchFoods(q, QUICK_FOODS).length, q);
   ok(matchFoods('osso', recipeFoods()).length && matchFoods('witloof', recipeFoods()).length >= 2, 'gerechten van de app');
   eq(mealAt(8), 'ontbijt'); eq(mealAt(12.5), 'middag'); eq(mealAt(19), 'avond');
   const f = fromProduct({ product_name: 'Chips paprika', brands: ['xx:Lay\'s'], serving_quantity: 25, nutriments: { 'energy-kcal_100g': 540, proteins_100g: 6, carbohydrates_100g: 50, fat_100g: 34 } });
@@ -645,6 +645,15 @@ test('later beginnen: geen sportdagen vóór de startdatum', () => {
   ok(p.days.length && p.days.every((d) => d.date >= '2027-01-06' && d.type === 'SPORT'), p.days[0]?.date);
   const r = replanFrom(p, '2027-01-06', [1, 4]);
   ok(r.days.every((d) => d.date >= '2027-01-06'), 'herplannen: niets vóór de start');
+});
+test('boterhammen per stuk: standaard 3, aantal aanpassen schaalt kcal en eiwit', () => {
+  const b = QUICK_FOODS.find((x) => x.name === 'Witte boterham met Nutella');
+  const x = portion(b, b.n);
+  eq([x.name, x.kcal, x.p, x.n], ['Witte boterham met Nutella × 3', 480, 12, 3]);
+  eq(recount(x, 4), { name: 'Witte boterham met Nutella × 4', kcal: 640, p: 16, n: 4 });
+  eq(recount({ ...x, kcal: 450 }, 1).kcal, 150, 'eigen kcal blijft de basis');
+  eq(recount(x, 1).name, 'Witte boterham met Nutella');
+  ok(recipeById('boterhammen-chocomelk').ingredients.some(([id]) => id === 'nutella'), 'ontbijt met Nutella');
 });
 const failed = results.filter((r) => r.startsWith('FAIL')).length;
 document.getElementById('out').textContent =

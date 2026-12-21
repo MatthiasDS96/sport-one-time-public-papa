@@ -138,7 +138,7 @@ export function setTreat(kcal) {
 
 /** Wat je at toevoegen (`item` = { name, kcal, p, c, f }); `food` (het voedingsmiddel zelf) komt bij Recent. */
 export function addFood(date, item, meal, food, from) {
-  const x = { ...eatenItem(item), meal, ...(food?.ok ? { ok: true } : {}), ...(from ? { from } : {}) };
+  const x = { ...eatenItem(item), meal, ...(food?.ok ? { ok: true } : {}), ...(from ? { from } : {}), ...(item.count ? { n: item.n, count: item.count } : {}) };
   withLog(date, (l) => { l.food = [...(l.food || []), x]; });
   remember(x, food);
 }
@@ -167,7 +167,7 @@ export function updateEaten(date, index, item, meal) {
     if (!old) return;
     const x = eatenItem({ ...old, ...item });
     const r = old.kcal ? x.kcal / old.kcal : 0;
-    l.food[index] = { ...old, ...x, c: Math.round((old.c || 0) * r), f: Math.round((old.f || 0) * r), ...(meal ? { meal } : {}) };
+    l.food[index] = { ...old, ...x, c: Math.round((old.c || 0) * r), f: Math.round((old.f || 0) * r), ...(meal ? { meal } : {}), ...(item.n ? { n: item.n } : {}) };
   });
 }
 

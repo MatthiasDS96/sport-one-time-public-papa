@@ -100,7 +100,7 @@ if (params.has('demo')) {
   if (params.get('demo').startsWith('free')) { // free of free-done (dag afgesloten): ingegeven dag met snoepruimte
     demo.food = { treat: 250, treatSince: iso };
     demo.myFoods = [{ name: 'Kleine baguette met hesp', k: 350, p: 17, c: 55, f: 7 }, { name: 'Glas chocomelk (25 cl, halfvol)', k: 165, p: 9, c: 25, f: 4, ok: true }];
-    demo.log = { [iso]: { food: [{ name: '3 witte boterhammen met boter', kcal: 345, p: 9, meal: 'ontbijt' }, { name: 'Glas chocomelk (25 cl, halfvol)', kcal: 165, p: 9, meal: 'ontbijt', ok: true },
+    demo.log = { [iso]: { food: [{ name: 'Witte boterham met Nutella × 3', kcal: 480, p: 12, meal: 'ontbijt', n: 3, count: ['boterham', 'boterhammen'] }, { name: 'Glas chocomelk (25 cl, halfvol)', kcal: 165, p: 9, meal: 'ontbijt', ok: true },
       { name: 'Kleine baguette met hesp', kcal: 350, p: 17, meal: 'middag' }, { name: 'Kleine baguette met kaas', kcal: 450, p: 19, meal: 'middag' },
       { name: 'Glas cola (25 cl)', kcal: 105, p: 0, meal: 'tussendoor' }] } };
     if (params.get('demo') === 'free-done') demo.log[iso].done = true;

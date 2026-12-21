@@ -1,6 +1,6 @@
 // Service worker: bewaart de app op het toestel zodat ze zonder internet werkt.
 // Verhoog VERSION bij elke nieuwe versie, dan haalt de telefoon de nieuwe bestanden op.
-const VERSION = 'sport-papa-v2';
+const VERSION = 'sport-papa-v3';
 // Enkel eigen caches opruimen: de andere versies (jouw, zus) staan op hetzelfde domein (github.io) met een andere naam.
 const PREFIX = VERSION.replace(/\d+$/, '');
 const FILES = [

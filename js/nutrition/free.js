@@ -119,7 +119,14 @@ export function portion(food, amount, unit = 'g') {
   const n = String(amount).replace('.', ',');
   const x = food.per ? (amount * u[3]) / food.per : amount;
   const label = food.per ? `${food.name} · ${n} ${u[0] === 'g' ? 'g' : amount === 1 ? u[1] : u[2]}` : amount === 1 ? food.name : `${food.name} × ${n}`;
-  return { name: label, kcal: Math.round(food.k * x), p: Math.round(food.p * x), c: Math.round(food.c * x), f: Math.round(food.f * x) };
+  return { name: label, kcal: Math.round(food.k * x), p: Math.round(food.p * x), c: Math.round(food.c * x), f: Math.round(food.f * x),
+    ...(food.count ? { n: amount, count: food.count } : {}) };
+}
+
+/** Ander aantal (boterhammen): naam "… × n", kcal en eiwit schalen mee met `x.n` (huidig aantal). */
+export function recount(x, n) {
+  const base = x.name.replace(/ × [\d,.]+$/, ''), r = n / (x.n || 1);
+  return { name: n === 1 ? base : `${base} × ${n}`, kcal: Math.round(x.kcal * r), p: Math.round((x.p || 0) * r), n };
 }
 
 /** Ingegeven eten controleren (komma mag): { name, kcal, p, c, f } als afgeronde getallen. */

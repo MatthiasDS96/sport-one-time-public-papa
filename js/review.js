@@ -20,7 +20,7 @@ const n = (k, one, more) => `${k} ${k === 1 ? one : more}`;
  * @param w { today,
  *   trainings: [{ date, status (statusOn), rpe, skipped: session.skipped, records }],
  *   activities: [{ minutes, kcal, replaces }],
- *   food: [{ date, done, logged, kcal, budget, burn, treats }]  (dagen van de week t.e.m. vandaag),
+ *   food: [{ date, done, logged, kcal, p, budget, burn, treats }]  (dagen van de week t.e.m. vandaag),
  *   weight: { change (t.o.v. vorige meting of null), measured, sign (−1 afvallen, 0, +1 bijkomen) } }
  * Vandaag telt voor eten enkel mee als de dag afgesloten is of je al ± genoeg ingaf (anders lijkt de dag te weinig).
  * @returns { verdict, title, sub, score, stats, wins: [tekst], tips: [tekst], skipped: [{ code, reason, date }] }
@@ -68,6 +68,7 @@ export function weekReview(w) {
   const over = logged.filter((d) => d.kcal > d.budget * OVER).length;
   const under = logged.filter((d) => d.kcal < d.budget * UNDER).length;
   const onTarget = k - over - under;
+  const p = Math.round(avg(logged.map((d) => d.p)));
   const deficit = logged.reduce((s, d) => s + d.burn - d.kcal, 0);
   const fat = k >= 3 ? fatGrams(deficit) : null;
   const treatDays = logged.filter((d) => d.treats != null);
@@ -95,7 +96,7 @@ export function weekReview(w) {
     verdict, title: VERDICTS[verdict][0], sub: VERDICTS[verdict][1], score, wins, tips,
     skipped,
     stats: { done, planned: past.length, upcoming: w.trainings.filter((t) => t.status === 'planned').length, rpe, records, extraMin,
-      days: days.length, logged: k, kcal, budget, over, under, onTarget,
+      days: days.length, logged: k, kcal, budget, p, over, under, onTarget,
       fatGrams: fat },
   };
 }

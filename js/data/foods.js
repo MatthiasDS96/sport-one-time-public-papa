@@ -95,6 +95,7 @@ export const FOODS = {
   bouillon:        { n: 'bouillonblokje', k: 250, p: 10, c: 20, f: 15, unit: 'stuk', pieceG: 10, cat: 'conserven', pantry: true },
   honing:          { n: 'honing', k: 304, p: 0.3, c: 82, f: 0, unit: 'g', cat: 'conserven', pantry: true },
   pindakaas:       { n: 'pindakaas (100% pinda)', k: 600, p: 25, c: 16, f: 50, unit: 'g', cat: 'conserven' },
+  nutella:         { n: 'Nutella', k: 539, p: 6.3, c: 57, f: 31, unit: 'g', cat: 'conserven', pantry: true },
   maizena:         { n: 'maizena', k: 380, p: 0.3, c: 91, f: 0.1, unit: 'g', cat: 'kruiden', pantry: true },
   bloem:           { n: 'bloem', k: 350, p: 10, c: 72, f: 1, unit: 'g', cat: 'kruiden', pantry: true },
   soep:            { n: 'groentesoep', k: 40, p: 1.5, c: 5, f: 1.5, unit: 'ml', cat: 'conserven',

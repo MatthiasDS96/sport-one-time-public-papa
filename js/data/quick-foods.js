@@ -1,12 +1,12 @@
 // Veelgegeten dingen voor het ingeven, per portie: k = kcal, p/c/f = gram eiwit/koolhydraten/vet.
-// ok = goed tussendoortje (eiwit, fruit, noten): telt niet als snoepen. sweet = snelknop bij Snoep en frisdrank (Vandaag). count = per stuk (wraps: 1 stuk = 1 portie). Schattingen; online zoeken (Open Food Facts) of zelf invullen voor iets anders.
+// ok = goed tussendoortje (eiwit, fruit, noten): telt niet als snoepen. sweet = snelknop bij Snoep en frisdrank (Vandaag). count = per stuk (1 stuk = 1 portie), n = gewoon aantal. Schattingen; online zoeken (Open Food Facts) of zelf invullen voor iets anders.
 import { EXTRA_FOODS } from './recipes.js';
 
 const PC = ['stuk', 'stuks']; // fruit: per stuk
 
 const OWN = [
   // vaste dingen (top = bovenaan bij de goede tussendoortjes)
-  { name: '3 witte boterhammen met boter', k: 345, p: 9, c: 51, f: 10 },
+  { name: 'Witte boterham met Nutella', k: 160, p: 4, c: 24, f: 5, count: ['boterham', 'boterhammen'], n: 3 },
   { name: 'Glas chocomelk (25 cl, halfvol)', k: 165, p: 9, c: 25, f: 4, ok: true },
   { name: 'Kleine baguette met hesp', k: 350, p: 17, c: 55, f: 7 },
   { name: 'Kleine baguette met kaas', k: 450, p: 19, c: 54, f: 17 },
@@ -14,8 +14,6 @@ const OWN = [
   { name: 'HiPRO pudding vanille (pot 200 g)', k: 150, p: 20, c: 13, f: 3, ok: true, top: true },
   { name: 'Alpro dessert vanille (potje 125 g)', k: 105, p: 4, c: 16, f: 3, ok: true, top: true },
   // ontbijt en brood
-  { name: '3 boterhammen met choco', k: 500, p: 13, c: 75, f: 17 },
-  { name: '2 boterhammen met choco', k: 335, p: 9, c: 50, f: 11 },
   { name: 'Boterham met choco', k: 170, p: 4, c: 25, f: 6 },
   { name: 'Boterham met confituur', k: 135, p: 3, c: 28, f: 1 },
   { name: 'Boterham met hesp', k: 120, p: 9, c: 14, f: 3, ok: true, top: true },
