@@ -1,17 +1,18 @@
 // Koppeling tussen de planner (pure logica) en de opslag.
 import * as store from '../store.js';
 import { targets } from './calc.js';
-import { cookDays, rescale, generateWeek, recipeIds, swapMeal, setFree, recipeById, officeBreakfasts, familyDinner, firstPart, DEFAULT_FOOD_SETTINGS, PLAN_VERSION, dayTotals } from './planner.js';
+import { rescale, generateWeek, recipeIds, swapMeal, recipeById, officeBreakfasts, familyDinner, DEFAULT_FOOD_SETTINGS, PLAN_VERSION } from './planner.js';
 import { addDays, mondayOf, today } from '../dates.js';
 import { trainingDatesBetween, movementOn } from '../training/training-store.js';
-import { freeWeek, freeTotals, freeDay, eatenItem } from './free.js';
+import { freeWeek, freeDay, eatenItem } from './free.js';
 
 function trainingDates(monday) {
   return trainingDatesBetween(monday, addDays(monday, 6));
 }
 
+/** Instellingen; geen kantoor, meal prep, vrije maaltijden of familie in deze versie (ook niet uit een back-up van een andere versie). */
 export function foodSettings() {
-  return { ...DEFAULT_FOOD_SETTINGS, ...store.get().food };
+  return { ...DEFAULT_FOOD_SETTINGS, ...store.get().food, officeDays: [], prep: 'geen', freeMeals: 0, familyDinner: false };
 }
 
 export function currentTargets() {
@@ -58,51 +59,13 @@ export function ensurePlan(monday) {
   return plan;
 }
 
-/**
- * Maakt een nieuw plan voor die week (andere recepten). Met `rest`: enkel do–zo + meal prep woensdag, het eerste deel
- * (ma–wo, meal prep zondag, eerste boodschappen) blijft. Afgevinkte maaltijden blijven gelogd.
- */
-export function regeneratePlan(monday, rest = false) {
-  const t = currentTargets();
-  const old = planFor(monday);
-  backup(monday);
-  const part2 = old && rest ? recipeIds({ days: Object.fromEntries(Object.entries(old.days).map(([d, day]) =>
-    [d, Object.fromEntries(Object.entries(day).filter(([, e]) => !firstPart(old, d, e)))])) }) : [];
-  const avoid = [...recent(monday), ...(old ? (rest ? part2 : recipeIds(old)) : [])];
-  const plan = generateWeek(monday, foodSettings(), t, { seed: (old?.seed ?? 0) + 1, avoid, trainingDates: trainingDates(monday), keep: rest ? old : null });
-  store.update((s) => {
-    s.plans[monday] = plan;
-    if (!rest) delete s.shopping[monday];
-    else for (const k of Object.keys(s.shopping[monday] || {})) if (k.startsWith('2:')) delete s.shopping[monday][k];
-  });
-  return plan;
-}
 
-/** Bewaart het huidige plan (en de boodschappen) zodat de laatste wijziging ongedaan kan worden. */
-function backup(monday) {
-  store.update((s) => { s.undo = { ...s.undo, [monday]: { plan: s.plans[monday], shopping: s.shopping[monday] } }; });
-}
 
-export const canUndo = (monday) => !!store.get().undo?.[monday]?.plan;
 
-/** Zet het plan terug zoals het was voor de laatste wijziging (ander menu, ander gerecht). */
-export function undoPlan(monday) {
-  store.update((s) => {
-    const u = s.undo[monday];
-    s.plans[monday] = u.plan;
-    if (u.shopping) s.shopping[monday] = u.shopping; else delete s.shopping[monday];
-    delete s.undo[monday];
-  });
-}
 
-/** Maaltijd vrij maken of terug in het menu zetten. */
-export function toggleFree(monday, date, slot, free) {
-  store.update((s) => { s.plans[monday] = setFree(planFor(monday), date, slot, free, foodSettings()); });
-}
 
 export function swap(monday, date, slot, recipeId) {
   const plan = planFor(monday);
-  backup(monday);
   const next = swapMeal(plan, date, slot, foodSettings(), currentTargets(), recipeId);
   store.update((s) => { s.plans[monday] = next; });
   return next;
@@ -120,26 +83,12 @@ function withLog(date, fn) {
   });
 }
 
-export function toggleEaten(date, slot) {
-  withLog(date, (l) => {
-    l.eaten = l.eaten || {};
-    if (l.eaten[slot]) delete l.eaten[slot]; else l.eaten[slot] = true;
-  });
-}
 
-/** Afvinken met een eigen hoeveelheid (bv. 2 van de 3 wraps): `item` = { name, kcal, p, c, f } telt i.p.v. de portie. */
-export const eatPortion = (date, slot, item) => withLog(date, (l) => { l.eaten = { ...(l.eaten || {}), [slot]: eatenItem(item) }; });
 
 /** Eigen kcal van één stuk (wrap volgens je verpakking), anders null; onthouden voor de volgende keer. */
 export const pieceKcal = (id) => foodSettings().pieceKcal?.[id] ?? null;
 export const setPieceKcal = (id, kcal) => store.update((s) => { s.food = { ...s.food, pieceKcal: { ...s.food?.pieceKcal, [id]: kcal } }; });
 
-export function setOffice(date, optionId) {
-  withLog(date, (l) => {
-    l.office = optionId;
-    l.eaten = { ...(l.eaten || {}), middag: true };
-  });
-}
 
 /** Standaard stappendoel per dag (aan te passen bij het ingeven). */
 const STEP_GOAL = 8000;
@@ -152,31 +101,8 @@ export function setSteps(date, steps, goal) {
   withLog(date, (l) => { if (steps != null) l.steps = steps; else delete l.steps; });
 }
 
-/** Iets anders gegeten; met `slot` hoort het bij een vrije maaltijd (die dan afgevinkt wordt). */
-export function addExtra(date, extra, slot, food) {
-  const x = eatenItem(extra);
-  withLog(date, (l) => {
-    l.extras = [...(l.extras || []), slot ? { ...x, slot } : x];
-    if (slot) l.eaten = { ...(l.eaten || {}), [slot]: true };
-  });
-  remember(x, food);
-}
 
-export function removeExtra(date, index) {
-  withLog(date, (l) => {
-    const { slot } = l.extras?.[index] || {};
-    l.extras = (l.extras || []).filter((_, i) => i !== index);
-    if (slot && !l.extras.some((x) => x.slot === slot)) delete l.eaten?.[slot];
-  });
-}
 
-export function toggleShopping(monday, key) {
-  store.update((s) => {
-    const m = s.shopping[monday] || {};
-    if (m[key]) delete m[key]; else m[key] = true;
-    s.shopping[monday] = m;
-  });
-}
 
 /** Plannen vanaf deze week opnieuw maken (na het wijzigen van profiel of voorkeuren). */
 export function replanFromThisWeek(monday) {
@@ -205,22 +131,10 @@ export function setTreat(kcal) {
   });
 }
 
-/** Zondagavond bij familie: wat er gegeten werd (pannenkoeken, broodjes); vinkt de maaltijd af. */
-export function setFamily(date, optionId) {
-  withLog(date, (l) => {
-    l.family = optionId;
-    l.eaten = { ...(l.eaten || {}), avond: true };
-  });
-}
 
 // ---------------------------------------------------------------- vrije modus (zelf ingeven)
 
-export const isFree = () => foodSettings().mode === 'free';
 
-/** Wisselen tussen weekmenu en vrije modus; het weekmenu blijft bewaard. */
-export function setMode(mode) {
-  store.update((s) => { s.food = { ...s.food, mode }; });
-}
 
 /** Wat je at toevoegen (`item` = { name, kcal, p, c, f }); `food` (het voedingsmiddel zelf) komt bij Recent. */
 export function addFood(date, item, meal, food, from) {
@@ -244,16 +158,16 @@ export function skipSuggestion(date, slot) {
 }
 
 /**
- * Ingegeven eten aanpassen (naam, kcal, eiwit; in de vrije modus ook de maaltijd). `list` = 'food' of 'extras'.
+ * Ingegeven eten aanpassen (naam, kcal, eiwit, maaltijd).
  * Koolhydraten en vet schalen mee met de kcal.
  */
-export function updateEaten(date, list, index, item, meal) {
+export function updateEaten(date, index, item, meal) {
   withLog(date, (l) => {
-    const old = l[list]?.[index];
+    const old = l.food?.[index];
     if (!old) return;
     const x = eatenItem({ ...old, ...item });
     const r = old.kcal ? x.kcal / old.kcal : 0;
-    l[list][index] = { ...old, ...x, c: Math.round((old.c || 0) * r), f: Math.round((old.f || 0) * r), ...(meal ? { meal } : {}) };
+    l.food[index] = { ...old, ...x, c: Math.round((old.c || 0) * r), f: Math.round((old.f || 0) * r), ...(meal ? { meal } : {}) };
   });
 }
 
@@ -292,26 +206,17 @@ export function freeWeekOf(monday) {
 
 /**
  * Wat je die dag at (voor de weekevaluatie): { date, logged, kcal, p, budget, burn, treats }.
- * burn = onderhoud + extra beweging; treats enkel in de vrije modus (anders null).
+ * burn = onderhoud + extra beweging.
  */
 export function intake(date) {
   const t = currentTargets(), log = dayLog(date);
   const free = freeDay(t, log.food, movementOn(date));
-  if (isFree()) return { date, done: !!log.done, ...free };
-  const plan = planFor(mondayOf(date));
-  const m = plan ? dayTotals(plan, date, log).eaten : freeTotals(log.extras);
-  return { date, done: !!log.done, logged: !!(Object.keys(log.eaten || {}).length || log.extras?.length), kcal: m.kcal, p: m.p,
-    budget: t.kcal, burn: free.burn, treats: null };
+  return { date, done: !!log.done, ...free };
 }
 
 /** Laatste keuze pan of airfryer bij gerechten met `orAirfryer` (afvinken). */
 export const usesAirfryer = () => !!foodSettings().airfryer;
 export const setAirfryer = (on) => store.update((s) => { s.food = { ...s.food, airfryer: on }; });
-
-// Kooklijst: zelf gekozen recepten → boodschappenlijst ({ ids, n: { id → dagen }, checked })
-export const cookList = () => ({ ids: [], n: {}, checked: {}, ...store.get().cook });
-export const cookCount = (c, r) => c.n[r.id] ?? cookDays(r);
-export const setCook = (fn) => store.update((s) => { s.cook = cookList(); fn(s.cook); });
 
 // ---- recept aanpassen: vervangen ingrediënten (gelden overal) en eigen hoeveelheden per portie (receptpagina + afvinken)
 const tweak = (key, rid) => store.get().food?.[key]?.[rid] || {};

@@ -70,7 +70,7 @@ async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* niet ondersteund */ }
 }
 
-export function stopTimer() {
+function stopTimer() {
   if (timer) clearInterval(timer);
   timer = null;
 }
@@ -236,7 +236,7 @@ function workScreen(w, step, item, rerender) {
 }
 
 /** Aftelklok voor tijdsoefeningen (plank, opwarming, stretches); start altijd zelf. Per kant: de klok per kant. */
-export function timedHelper(seconds, onDone, sides = 1) {
+function timedHelper(seconds, onDone, sides = 1) {
   let left = seconds;
   let side = 1;
   let running = false;

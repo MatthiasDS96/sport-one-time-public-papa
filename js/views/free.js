@@ -1,5 +1,5 @@
 // Vrije modus: eten zelf ingeven t.o.v. een dagbudget; het weekmenu blijft als voorstel.
-import { h, icon, ring, bar, progress, nl, sheet, toast, weekHead, choices, segmented, foodTabs, decimal, numInput, infoBtn, submit, toggleIn } from '../ui.js';
+import { h, icon, ring, progress, nl, sheet, toast, weekHead, choices, segmented, foodTabs, decimal, numInput, submit, toggleIn } from '../ui.js';
 import * as fs from '../nutrition/food-store.js';
 import * as ts from '../training/training-store.js';
 import { MEALS, unitsFor, SNACK_MAX, treats, treatKcal, treatNudge, mealAt, freeBudget, freeTotals, matchFoods, portion, dayAllowance, suggest, mealFor, stomachTips, estimate, ESTIMATE_KINDS, ESTIMATE_SIZES, ESTIMATE_EXTRAS } from '../nutrition/free.js';
@@ -19,7 +19,6 @@ export function freeFood(date, rerender) {
   const tot = freeTotals(items);
   const left = a.kcal - tot.kcal;
   const snacks = treats(items);
-  const [proteinBar, proteinCard] = proteinParts(date, tot.p, rerender);
   const done = !!fs.dayLog(date).done;
   const meal = date === today() ? mealNow() : 'avond';
   const out = [h('h2', { class: 'section' }, 'Voeding'),
@@ -28,17 +27,16 @@ export function freeFood(date, rerender) {
       h('div', { class: 'summary-side' },
         h('div', { class: 'big-note' }, left >= 0 ? h('span', {}, h('b', {}, nl(left)), ' kcal over')
           : h('span', { class: 'warn' }, h('b', {}, nl(-left)), ' kcal te veel')),
-        proteinBar,
         h('div', { class: 'small muted' }, b.bonus ? `Inclusief +${nl(b.bonus)} kcal voor extra beweging (de helft van ${nl(b.burned)}).` : 'Extra beweging (wandelen, sport) geeft je wat meer budget.'),
         a.adj ? h('div', { class: 'small muted' }, `${a.adj < 0 ? '−' : '+'}${nl(Math.abs(a.adj))} kcal omdat je eerder deze week ${a.adj < 0 ? 'meer' : 'minder'} at dan je budget.`) : null,
-        snacks > SNACK_MAX && !fs.foodSettings().treat ? h('div', { class: 'small warn' }, `${snacks} keer snoep, chips of koek vandaag: probeer hoogstens ${SNACK_MAX}. Eieren, nootjes, rijstwafel, chocomelk of fruit mogen gerust.`) : null)),
+        snacks > SNACK_MAX && !fs.foodSettings().treat ? h('div', { class: 'small warn' }, `${snacks} keer snoep, chips of koek vandaag: probeer hoogstens ${SNACK_MAX}. Een pudding, een boterham met hesp of een glas chocomelk mag gerust.`) : null)),
     stomachCard(items),
-    done ? dayDone(date, tot, left, rerender) : [proteinCard, quickCard(date, meal, rerender)]];
+    done ? dayDone(date, left, rerender) : quickCard(date, meal, rerender)];
   for (const [meal, label] of MEALS) {
     const mine = items.map((x, i) => [x, i]).filter(([x]) => (x.meal || 'tussendoor') === meal);
     if (!mine.length) continue;
-    out.push(mine.map(([x, i]) => row({ slot: label, name: x.name, done: true, meta: `${nl(x.kcal)} kcal${x.p ? ` · ${x.p} g eiwit` : ''}`,
-      target: () => editSheet(date, 'food', i, rerender), remove: () => { fs.removeFood(date, i); rerender(); } })));
+    out.push(mine.map(([x, i]) => row({ slot: label, name: x.name, done: true, meta: `${nl(x.kcal)} kcal`,
+      target: () => editSheet(date, i, rerender), remove: () => { fs.removeFood(date, i); rerender(); } })));
   }
   out.push(h('button', { class: 'btn primary wide', onclick: () => foodSheet(date, rerender) }, icon('plus'), 'Eten toevoegen'),
     items.length && !done ? h('button', { class: 'btn ghost wide', onclick: () => { fs.setDayDone(date, true); toast('Dag afgesloten'); rerender(); } },
@@ -55,7 +53,7 @@ const mealNow = () => { const n = new Date(); return mealAt(n.getHours() + n.get
 function quickAdd(date, x, meal, rerender) {
   const unit = x.u || 'g';
   const item = portion(x, x.per && unit === 'g' ? x.g || 100 : 1, unit);
-  if (fs.isFree()) fs.addFood(date, item, meal, x); else fs.addExtra(date, item, null, x);
+  fs.addFood(date, item, meal, x);
   toast(`Toegevoegd: ${item.name}`); rerender();
 }
 
@@ -75,7 +73,7 @@ function quickCard(date, meal, rerender) {
       : [h('span', { class: 'small muted' }, q ? 'Niets gevonden. Probeer "Eten toevoegen" hieronder.' : 'Zoek iets of tik op "Eten toevoegen".')]);
   };
   // zoekveld blijft staan (iOS-toetsenbord), enkel de knoppen wisselen
-  const search = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Zoek: skyr, wrap, scampi, ...', enterkeyhint: 'search', oninput: () => show(search.value.trim()) });
+  const search = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Zoek: baguette, soep, kip, ...', enterkeyhint: 'search', oninput: () => show(search.value.trim()) });
   show('');
   return h('div', { class: 'card' },
     h('div', { class: 'row-title' }, icon('plus', 'accent'), h('b', {}, 'Snel toevoegen')),
@@ -90,37 +88,11 @@ function stomachCard(items) {
 }
 
 /** Afgesloten dag: kort resultaat en terug openen. */
-function dayDone(date, tot, left, rerender) {
-  const gap = fs.currentTargets().protein - tot.p;
+function dayDone(date, left, rerender) {
   return h('div', { class: 'card' },
     h('div', { class: 'row-title' }, icon('check', 'accent'), h('b', {}, 'Dag afgesloten')),
-    h('p', { class: 'small muted' }, `${left > 500 ? `${nl(left)} kcal onder je budget: veel te weinig eten houd je niet lang vol, eet gerust wat meer.` : left >= 0 ? `Binnen je budget (${nl(left)} kcal over).` : `${nl(-left)} kcal boven je budget: de komende dagen schuift je budget een beetje mee.`} ${gap <= 0 ? 'Eiwitdoel gehaald.' : `Nog ${gap} g eiwit onder je doel.`}`),
+    h('p', { class: 'small muted' }, left > 500 ? `${nl(left)} kcal onder je budget: veel te weinig eten houd je niet lang vol, eet gerust wat meer.` : left >= 0 ? `Binnen je budget (${nl(left)} kcal over).` : `${nl(-left)} kcal boven je budget: de komende dagen schuift je budget een beetje mee.`),
     h('button', { class: 'btn ghost', onclick: () => { fs.setDayDone(date, false); rerender(); } }, 'Dag weer openen'));
-}
-
-const PROTEIN_TIPS = 'Weinig honger? Kies eiwit met weinig volume: een eiwitshake of proteïnedrink, proteïnepudding, kalkoenfilet of hesp op je boterham, eieren, garnalen of scampi. '
-  + 'Eet bij elke maaltijd eerst het eiwit, verdeel het over 4 momenten (± 25–30 g per keer) en drink je eiwit als eten niet lukt. '
-  + 'Wei-eiwit (whey) is gewoon melkeiwit: geen wondermiddel, wel handig.';
-const STOMACH_PROTEIN_TIPS = 'Gevoelige maag: verdeel je eiwit over 5 kleine momenten (± 15–20 g per keer). Een halve shake of een proteïnedrink in slokjes '
-  + 'gaat vaak beter dan een hele in één keer. Mager eiwit (kalkoen, hesp, eieren, skyr, garnalen, kabeljauw) is lichter dan vettig vlees. '
-  + 'Een dag minder is geen probleem: inhalen hoeft niet, morgen gewoon verder.';
-
-/**
- * Eiwit op Vandaag (beide modi): [balk, kaart met snelle eiwitbronnen of null].
- * De kaart verschijnt pas vanaf 15 u (eerder zegt ze enkel dat je achterstaat) als je nog minstens 20 g tekortkomt.
- */
-export function proteinParts(date, eaten, rerender) {
-  const goal = fs.currentTargets().protein;
-  const left = goal - eaten;
-  const barPart = bar('Eiwit', eaten, goal, 'var(--accent)');
-  if (date !== today() || left < 20 || new Date().getHours() < 15) return [barPart, null];
-  const add = (x) => () => quickAdd(date, x, 'tussendoor', rerender);
-  const stomach = fs.foodSettings().stomach; // kleine porties: hoogstens 20 g eiwit per keer
-  const best = QUICK_FOODS.filter((x) => x.ok && !x.per && x.p >= 12 && (!stomach || x.p <= 20)).sort((a, b) => b.p / b.k - a.p / a.k).slice(0, 4);
-  return [barPart, h('div', { class: 'card' },
-    h('div', { class: 'row-title' }, icon('flame', 'accent'), h('b', {}, `Nog ${left} g eiwit te gaan`), infoBtn('Meer eiwit', stomach ? STOMACH_PROTEIN_TIPS : PROTEIN_TIPS)),
-    h('p', { class: 'small muted' }, stomach ? 'Kleine porties eiwit, licht voor je maag. Tik om toe te voegen.' : 'Veel eiwit voor weinig kcal en weinig volume. Tik om toe te voegen.'),
-    choices(best.map((x) => ({ title: x.name, sub: `${x.p} g eiwit · ${nl(x.k)} kcal`, onClick: add(x) }))))];
 }
 
 /** Voorstel uit het weekmenu voor wat nog niet gegeten is; afvinken = ingeven. */
@@ -135,7 +107,7 @@ function suggestions(date, items, left, rerender) {
   if (!s.slots.length) return null;
   const x = String(s.factor).replace('.', ',');
   return [h('h2', { class: 'section' }, 'Voorstel'),
-    h('p', { class: 'small muted' }, `Uit je weekmenu, enkel een idee: eet gerust iets anders of op een ander moment. Vink af wat je at, het kruisje haalt een voorstel weg. ${left <= 0 ? 'Je budget is op: neem enkel nog iets als je honger hebt, liefst een goed tussendoortje (skyr, fruit).'
+    h('p', { class: 'small muted' }, `Enkel een idee, op maat van je budget: eet gerust iets anders of op een ander moment. Vink af wat je at, het kruisje haalt een voorstel weg. ${left <= 0 ? 'Je budget is op: neem enkel nog iets als je honger hebt, liefst iets lichts (pudding, boterham met hesp).'
       : s.factor < 1 ? `Porties iets kleiner (× ${x}) zodat je binnen je budget blijft.` : s.factor > 1 ? `Porties iets groter (× ${x}): je hebt nog ruimte.` : ''}`),
     s.slots.map((sl) => {
       const e = day[sl];
@@ -149,21 +121,18 @@ function suggestions(date, items, left, rerender) {
       const sized = r.type === 'hoofd' || piecesOf(r, e.factor);
       const check = h('button', { class: 'check', 'aria-label': 'Gegeten', onclick: () => (sized ? portionSheet(r, (e.factor || 1) * s.factor, eat)
         : eat({ name: r.name, kcal: k(m.kcal), p: k(m.p), c: k(m.c), f: k(m.f) })) }, icon('check'));
-      return row({ check, slot: label, name: r.name, meta: `${nl(k(m.kcal))} kcal · ${k(m.p)} g eiwit`,
+      return row({ check, slot: label, name: r.name, meta: `${nl(k(m.kcal))} kcal`,
         target: recipeLink(r.id, Math.round((e.factor || 1) * s.factor * 100) / 100), remove,
         action: h('button', { class: 'icon-btn', 'aria-label': 'Iets anders kiezen', onclick: () => recipeSheet(plan, date, sl, rerender) }, icon('swap')) });
     })];
 }
 
-/**
- * Ander voorstel kiezen voor een maaltijd uit het weekmenu (zelfde soort; favorieten zoals skyr of rijstwafels met
- * fruit bovenaan). Bij meal prep wisselen alle porties mee. Ook gebruikt in het weekmenu.
- */
-export function recipeSheet(plan, date, slot, rerender) {
+/** Ander voorstel kiezen voor een maaltijd (zelfde soort, favorieten bovenaan; baguette en soep enkel 's middags). */
+function recipeSheet(plan, date, slot, rerender) {
   const e = plan.days[date][slot];
   const cur = recipeById(e.recipe);
   const list = available(fs.foodSettings(), date).filter((r) => r.type === cur.type && r.id !== cur.id
-    && (e.post || !r.postWorkout) && (!e.batch || r.mealprep) && (cur.type !== 'ontbijt' || !!r.lunchbox === !!cur.lunchbox))
+    && (e.post || !r.postWorkout) && (slot === 'middag' || !r.lunch))
     .sort((a, b) => !!b.prefer - !!a.prefer || !!b.postWorkout - !!a.postWorkout || a.name.localeCompare(b.name, 'nl'));
   const pick = (id) => () => { fs.swap(plan.monday, date, slot, id); close(); toast(e.batch ? 'Meal prep aangepast (alle porties)' : 'Aangepast'); rerender(); };
   const close = sheet(`Kies ${SLOT_LABELS[slot].toLowerCase()}`, h('div', {},
@@ -188,7 +157,7 @@ function portionSheet(r, factor, add) {
   let size = 1, n = pc?.n, kcal = pc && (fs.pieceKcal(pc.id) ?? pc.kcal), airfryer = fs.usesAirfryer();
   const item = () => eatenPortion(fs.withAmounts(r), factor, { size, n, kcal, airfryer }); // eigen hoeveelheden (Recept) tellen mee
   const preview = h('div', { class: 'big-note' }), err = h('div', { class: 'error' });
-  const show = () => { const x = item(); preview.replaceChildren(h('b', {}, nl(x.kcal)), ` kcal · ${x.p} g eiwit`); };
+  const show = () => preview.replaceChildren(h('b', {}, nl(item().kcal)), ' kcal');
   const num = pc && numInput(kcal, 'kcal');
   num?.addEventListener('input', () => { kcal = decimal(num.value) || 0; show(); });
   show();
@@ -208,25 +177,18 @@ function portionSheet(r, factor, add) {
     })));
 }
 
-/** Weekmenu afvinken: bij een hoofdmaaltijd of gerecht per stuk eerst vragen hoeveel; false = gewoon afvinken. */
-export function eatMeal(date, slot, entry, rerender) {
-  const r = entry.recipe && !entry.free && recipeById(entry.recipe);
-  if (!r || (r.type !== 'hoofd' && !piecesOf(r, entry.factor))) return false;
-  portionSheet(r, entry.factor || 1, (item) => { fs.eatPortion(date, slot, item); toast('Afgevinkt'); rerender(); });
-  return true;
-}
 
-/** Ingegeven eten aanpassen: naam, kcal, eiwit en (vrije modus) de maaltijd. `list` = 'food' of 'extras'. */
-export function editSheet(date, list, index, rerender) {
-  const x = fs.dayLog(date)[list]?.[index];
+/** Ingegeven eten aanpassen: naam, kcal, eiwit en de maaltijd. */
+function editSheet(date, index, rerender) {
+  const x = fs.dayLog(date).food?.[index];
   if (!x) return;
   let meal = x.meal || 'tussendoor';
   const f = foodFields(x);
   const err = h('div', { class: 'error' });
   const close = sheet('Aanpassen', h('div', { class: 'form' },
-    list === 'food' ? h('div', { class: 'label' }, 'Maaltijd', segmented(MEALS, (m) => meal === m, (m) => { meal = m; })) : null,
+    h('div', { class: 'label' }, 'Maaltijd', segmented(MEALS, (m) => meal === m, (m) => { meal = m; })),
     f.fields, err,
-    submit('Bewaren', err, () => { fs.updateEaten(date, list, index, f.value(), list === 'food' ? meal : null); close(); toast('Aangepast'); rerender(); })));
+    submit('Bewaren', err, () => { fs.updateEaten(date, index, f.value(), meal); close(); toast('Aangepast'); rerender(); })));
 }
 
 /** Velden naam, kcal en eiwit (zelf invullen, aanpassen, eigen product); `value()` = { name, kcal, p } zoals ingetypt. */
@@ -239,21 +201,20 @@ export function foodFields(x = {}, label = 'Wat', placeholder = '') {
 
 /**
  * Onderblad: zoeken (recent + lijst), online zoeken, portie kiezen of zelf invullen.
- * Met `extra` ({ slot? }) voor het weekmenu: "Iets anders gegeten" of een vrije maaltijd invullen.
  */
-export function foodSheet(date, rerender, extra) {
-  const v = { meal: extra ? (extra.slot ? null : 'tussendoor') : date === today() ? mealNow() : 'avond' };
+function foodSheet(date, rerender) {
+  const v = { meal: date === today() ? mealNow() : 'avond' };
   const body = h('div');
   // zoekveld blijft in de pagina staan (anders sluit iOS bij elke letter het toetsenbord), enkel de resultaten wisselen
-  const search = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Zoek: skyr, choco, pizza, ...', enterkeyhint: 'search', oninput: () => list() });
+  const search = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Zoek: chips, cola, friet, ...', enterkeyhint: 'search', oninput: () => list() });
   const results = h('div', { class: 'food-results' });
-  const close = sheet(extra ? (extra.slot ? 'Wat at je?' : 'Iets anders gegeten') : 'Eten toevoegen', h('div', { class: 'form' },
-    extra ? null : h('div', { class: 'label' }, 'Maaltijd', segmented(MEALS, (m) => v.meal === m, (m) => { v.meal = m; if (body.contains(search)) list(); })), body));
+  const close = sheet('Eten toevoegen', h('div', { class: 'form' },
+    h('div', { class: 'label' }, 'Maaltijd', segmented(MEALS, (m) => v.meal === m, (m) => { v.meal = m; if (body.contains(search)) list(); })), body));
   const add = (item, food) => {
-    if (extra) fs.addExtra(date, item, extra.slot, food); else fs.addFood(date, item, v.meal, food);
+    fs.addFood(date, item, v.meal, food);
     close(); toast('Toegevoegd'); rerender();
   };
-  const sub = (x) => `${nl(x.k)} kcal${x.per ? ' per 100 g' : ''}${x.p ? ` · ${String(x.p).replace('.', ',')} g eiwit` : ''}`;
+  const sub = (x) => `${nl(x.k)} kcal${x.per ? ' per 100 g' : ''}`;
   const option = (x) => ({ title: x.name, sub: sub(x), onClick: () => amount(x) });
   const backBtn = () => h('button', { class: 'btn ghost', onclick: () => list() }, icon('back'), 'Terug');
 
@@ -297,7 +258,7 @@ function amountForm(food, add) {
   const units = unitsFor(food), piece = units.find(([id]) => id === 'stuk');
   let unit = food.u || (piece ? 'stuk' : 'g');
   let n = food.per ? (unit === 'g' ? food.g : 1) : 1;
-  const show = () => { const p = portion(food, n, unit); preview.replaceChildren(h('b', {}, nl(p.kcal)), ` kcal · ${p.p} g eiwit`); };
+  const show = () => preview.replaceChildren(h('b', {}, nl(portion(food, n, unit).kcal)), ' kcal');
   const num = numInput(n);
   num.addEventListener('input', () => { n = decimal(num.value) || 0; show(); });
   const d = food.count ? 1 : 0.5; // per stuk (wraps) of per halve portie
@@ -321,7 +282,7 @@ function amountForm(food, add) {
 function estimateForm(kind, add) {
   const v = { size: 1, extras: [] };
   const preview = h('div', { class: 'big-note' });
-  const show = () => { const x = estimate(kind, v.size, v.extras); preview.replaceChildren(h('b', {}, nl(x.kcal)), ` kcal · ${x.p} g eiwit`); };
+  const show = () => preview.replaceChildren(h('b', {}, nl(estimate(kind, v.size, v.extras).kcal)), ' kcal');
   const extra = (id) => {
     const b = h('button', { type: 'button', class: 'chip-btn', onclick: () => { v.extras = toggleIn(v.extras, id); b.classList.toggle('on'); show(); } }, ESTIMATE_EXTRAS[id].title);
     return b;
@@ -349,7 +310,7 @@ export function renderFreeWeek(rerender, mondayParam) {
   const w = fs.freeWeekOf(monday);
   const logged = w.rows.filter((r) => r.logged).length;
   return h('div', { class: 'page' },
-    foodTabs('#/week', 'Week'),
+    foodTabs('#/week'),
     weekHead(monday, thisMonday),
     h('div', { class: 'card' },
       logged ? [
@@ -363,7 +324,7 @@ export function renderFreeWeek(rerender, mondayParam) {
       h('div', { class: 'bar' }, h('div', { class: 'bar-head' }, h('span', {}, dayName(i)),
         h('span', { class: 'muted' }, h('b', {}, r.logged ? nl(r.eaten) : '–'), ` / ${nl(r.budget)} kcal`)),
       progress(r.eaten / r.budget, r.eaten > r.budget ? 'var(--orange)' : 'var(--accent)'))))),
-    h('p', { class: 'hint' }, 'Vrije modus: je eet wat je wil binnen je dagbudget. Wandelen of extra sporten (bij Vandaag, "Wandeling of sport gedaan") geeft je de helft extra. Terug naar het weekmenu met meal prep kan in Profiel.'));
+    h('p', { class: 'hint' }, 'Je eet wat je wil binnen je dagbudget. Extra sport of wandelen (bij Vandaag, "Sport gedaan") geeft je de helft extra.'));
 }
 
 /** Snoep en frisdrank (Profiel: ruimte per dag): wat je vandaag al nam, snelknoppen en na 2 weken een stapje lager. Beide modi. */
@@ -371,7 +332,7 @@ export function treatCard(date, rerender) {
   const s = fs.foodSettings();
   if (!s.treat) return null;
   const log = fs.dayLog(date);
-  const used = treatKcal(fs.isFree() ? log.food : log.extras);
+  const used = treatKcal(log.food);
   const lower = date === today() ? treatNudge(s.treat, s.treatSince, date) : null;
   return h('div', { class: 'card' },
     h('div', { class: 'card-head' }, h('h2', {}, 'Snoep en frisdrank'),

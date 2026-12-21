@@ -40,7 +40,7 @@ export function renderMeasure(rerender) {
         target: { remove: () => { if (confirm(`Meting van ${shortDate(m.date)} wissen?`)) { ms.removeMeasurement(m.date); rerender(); } } } });
     }));
   }
-  page.append(h('p', { class: 'hint' }, 'Het gemiddelde van je laatste week is ook het gewicht in je profiel: je dagdoel (kcal en eiwit) past zich vanzelf aan.'));
+  page.append(h('p', { class: 'hint' }, 'Het gemiddelde van je laatste week is ook het gewicht in je profiel: je dagdoel (kcal) past zich vanzelf aan.'));
   return page;
 }
 

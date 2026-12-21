@@ -1,6 +1,5 @@
 // Kleine DOM-hulpjes, iconen en herbruikbare componenten.
 import { addDays, shortDate, dayShort } from './dates.js';
-import { get } from './store.js';
 
 /** h('div', { class: 'card', onclick: fn }, 'tekst', kindElement, [lijst]) */
 export function h(tag, attrs = {}, ...children) {
@@ -140,9 +139,8 @@ export function dateInput(value = '', attrs = {}) {
   return input;
 }
 
-/** Tabjes bovenaan het eetgedeelte (Boodschappen niet in de vrije modus, Kooklijst enkel als er recepten gekozen zijn). */
-export const foodTabs = (active, week = 'Weekmenu') => tabs([['#/week', week], ['#/recepten', 'Recepten'],
-  get().food?.mode !== 'free' && ['#/boodschappen', 'Boodschappen'], get().cook?.ids?.length && ['#/kooklijst', 'Kooklijst']].filter(Boolean), active);
+/** Tabjes bovenaan het eetgedeelte. */
+export const foodTabs = (active) => tabs([['#/week', 'Week'], ['#/recepten', 'Recepten']], active);
 
 /** Min/plus-knoppen rond een label; change(-1 of +1). */
 export const stepper = (label, change) => h('div', { class: 'stepper' },

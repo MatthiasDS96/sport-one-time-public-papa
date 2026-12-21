@@ -51,10 +51,10 @@ export function weightTrend(all, profile) {
   const sign = goalSign(profile);
   const fast = last.weight * 0.01; // meer dan 1 % per week = te snel (spierverlies, niet vol te houden)
   const advice = perWeek == null ? 'Na twee weken meten zie je hier je trend.'
-    : sign < 0 && perWeek < -fast ? `Je verliest ${fmt(-perWeek)} kg per week: dat is snel. Eet iets meer (vooral eiwit) zodat je spieren behoudt en het volhoudt.`
+    : sign < 0 && perWeek < -fast ? `Je verliest ${fmt(-perWeek)} kg per week: dat is snel. Eet iets meer zodat je het volhoudt.`
       : sign < 0 && perWeek <= -0.2 ? `Gemiddeld ${fmt(-perWeek)} kg per week eraf: mooi op schema.`
         : sign < 0 ? 'Je gewicht zakt nauwelijks. Kijk eerst of je eten klopt (ook sauzen, drankjes, tussendoortjes); zakt het na 2 weken nog niet, eet dan ± 150 kcal per dag minder of beweeg meer.'
-          : sign > 0 && perWeek <= 0 ? 'Je komt niet bij: eet wat meer, vooral eiwit en koolhydraten rond je training.'
+          : sign > 0 && perWeek <= 0 ? 'Je komt niet bij: eet wat meer.'
             : sign > 0 && perWeek > 0.5 ? 'Je komt snel bij: een deel is waarschijnlijk vet. Eet iets minder.'
               : Math.abs(perWeek) <= 0.3 ? 'Je gewicht blijft stabiel: precies de bedoeling.' : `Je gewicht verandert ${signedKg(perWeek)} per week.`;
   return { last, change: prev ? round1(last.weight - prev.weight) : null, total: round1(last.weight - list[0].weight), perWeek, advice };

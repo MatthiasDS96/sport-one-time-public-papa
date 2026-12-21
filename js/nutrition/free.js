@@ -45,12 +45,12 @@ function spread(rows, i, diff, lo, hi, step) {
 const mealOfSlot = (slot) => (slot.startsWith('snack') ? 'tussendoor' : slot);
 
 /**
- * Voorstel uit het weekmenu: blijft staan tot je het zelf afvinkt (item met `from` = slot; oude items: zelfde naam)
- * of wegdoet (`skip`). Ander eten laat de voorstellen staan; porties geschaald naar wat er overblijft.
+ * Voorstel uit het weekmenu: weg zodra je het afvinkt (item met `from` = slot; oude items: zelfde naam), iets ingaf voor
+ * die hoofdmaaltijd of het wegdoet (`skip`). Tussendoor laat de voorstellen staan; porties geschaald naar wat er overblijft.
  * @param planned [{ slot, name, kcal }] in menuvolgorde; @returns { slots, factor }
  */
 export function suggest(planned, items, left, skip = []) {
-  const rest = planned.filter((s) => !skip.includes(s.slot) && !items.some((x) => (x.from ? x.from === s.slot : x.name === s.name)));
+  const rest = planned.filter((s) => !skip.includes(s.slot) && !items.some((x) => (x.from ? x.from === s.slot : x.name === s.name || (x.meal === s.slot && s.slot === mealOfSlot(s.slot)))));
   const kcal = rest.reduce((s, x) => s + x.kcal, 0);
   const factor = kcal ? Math.round(Math.max(0.6, Math.min(1.3, left / kcal)) * 20) / 20 : 1;
   return { slots: rest.map((s) => s.slot), factor };

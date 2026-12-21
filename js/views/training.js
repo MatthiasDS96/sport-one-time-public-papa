@@ -199,8 +199,8 @@ export function complaintsCard(date, day, rerender) {
   const changed = [nSkip && `${nSkip} ${nSkip === 1 ? 'oefening' : 'oefeningen'} overslaan`, nLight && `${nLight} lichter`].filter(Boolean);
   const gone = (c) => h('button', {
     class: 'btn ghost small',
-    onclick: () => { if (c.kind === 'pelvic') location.hash = '#/bekkenbodem'; else { ts.endComplaint(c.id); toast('Fijn!'); rerender(); } },
-  }, c.kind === 'pelvic' ? 'Bekijken' : 'Weer goed');
+    onclick: () => { ts.endComplaint(c.id); toast('Fijn!'); rerender(); },
+  }, 'Weer goed');
   return h('div', { class: 'card tip' },
     h('h2', {}, 'Rekening houden met'),
     cs.map((c) => h('div', { class: 'fact' }, h('span', {}, complaintName(c), c.until ? h('span', { class: 'muted small' }, ` · t.e.m. ${shortDate(c.until)}`) : null), gone(c))),

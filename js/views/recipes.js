@@ -1,59 +1,47 @@
-import { h, icon, chip, nl, toast, foodTabs, back, pageHead, macroTiles, toggleIn, infoBtn, stepper, listRow, sheet, segmented, choices, submit, numInput, decimal } from '../ui.js';
+import { h, icon, chip, nl, toast, foodTabs, back, pageHead, macroTiles, toggleIn, infoBtn, stepper, sheet, segmented, choices, submit, numInput, decimal } from '../ui.js';
 import * as store from '../store.js';
 import { FOODS } from '../data/foods.js';
 import { RECIPES } from '../data/recipes.js';
-import { recipeById, recipeMacros, scaledIngredients, displayAmount, prepSessions, prepPlan, swapOptions, swapAmount } from '../nutrition/planner.js';
+import { recipeById, recipeMacros, scaledIngredients, displayAmount, swapOptions, swapAmount } from '../nutrition/planner.js';
 import * as fs from '../nutrition/food-store.js';
 import { matchFoods } from '../nutrition/free.js';
+import { mondayOf, today } from '../dates.js';
 
 export function recipeLink(id, factor = 1, portions = 1) {
   const q = [factor !== 1 && `f=${factor}`, portions !== 1 && `n=${portions}`].filter(Boolean);
   return `#/recept/${id}${q.length ? `?${q.join('&')}` : ''}`;
 }
 
-/** Lijnen "recept · aantal porties" voor een meal-prepbeurt (Vandaag en Week). */
-export const prepLines = (s, monday) => [...s.items.map((it) => h('a', { class: 'prep-line', href: recipeLink(it.recipe.id, it.batch.factor, it.portions) },
-  h('span', {}, it.recipe.name), h('span', { class: 'pill' }, `${it.portions} porties`), icon('chevronR', 'muted'))),
-  s.eggs ? h('div', { class: 'prep-line' }, h('span', {}, 'Eieren hard koken (8 min, laten schrikken)'), h('span', { class: 'pill' }, `${s.eggs} ${s.eggs === 1 ? 'stuk' : 'stuks'}`)) : null,
-  h('a', { class: 'btn ghost prep-go', href: `#/mealprep/${monday}/${s.when}` }, icon('play', 'accent'), 'Werkwijze in één keer')];
-
 const FILTERS = [
   ['alles', 'Alles', () => true],
   ['ontbijt', 'Ontbijt', (r) => r.type === 'ontbijt'],
-  ['mealprep', 'Meal prep', (r) => r.type === 'hoofd' && r.mealprep],
-  ['vers', 'Vers & weekend', (r) => r.type === 'hoofd' && r.fresh],
+  ['middag', 'Middag', (r) => r.lunch],
+  ['warm', 'Warm eten', (r) => r.type === 'hoofd' && !r.lunch],
   ['snack', 'Tussendoor', (r) => r.type === 'snack'],
-  ['kantoor', 'Meeneembaar', (r) => r.office],
 ];
 let activeFilter = 'alles';
 let search = ''; // zoekterm (blijft staan bij terugkeren)
 const recipeText = (r) => `${r.name} ${r.ingredients.map(([id]) => FOODS[id].n).join(' ')}`;
-const toggleCook = (id) => fs.setCook((c) => { c.ids = toggleIn(c.ids, id); });
 const excludedIds = () => store.get().food?.excluded || [];
 
 export function renderRecipes(rerender) {
-  const excluded = excludedIds(), notEat = fs.foodSettings().notEat;
-  const picked = fs.cookList().ids;
+  const excluded = excludedIds();
   const fn = FILTERS.find((f) => f[0] === activeFilter)[2];
   const card = (r) => {
     const m = recipeMacros(r);
-    const off = excluded.includes(r.id), skip = !off && r.ingredients.find(([id]) => notEat.includes(id));
-    const on = picked.includes(r.id);
-    return h('div', { class: `recipe-card ${off || skip ? 'off' : ''}` },
-      h('a', { class: 'recipe-link', href: recipeLink(r.id) },
-        h('div', { class: `recipe-art t-${r.type}` }, icon(r.type === 'snack' ? 'heart' : r.mealprep ? 'box' : r.type === 'ontbijt' ? 'today' : 'flame')),
-        h('div', {},
-          h('div', { class: 'recipe-name' }, r.name),
-          h('div', { class: 'meal-meta' }, `${nl(m.kcal)} kcal · ${m.p} g eiwit`, r.minutes ? ` · ${r.totalMinutes || r.minutes} min` : ''),
-          off ? h('div', { class: 'small warn' }, 'Wordt niet voorgesteld') : skip ? h('div', { class: 'small warn' }, `Met ${FOODS[skip[0]].n}: eet je niet`) : null)),
-      h('button', { class: `check ${on ? 'on' : ''}`, 'aria-label': on ? 'Van kooklijst halen' : 'Op kooklijst zetten',
-        onclick: () => { toggleCook(r.id); rerender(); } }, icon('check')));
+    const off = excluded.includes(r.id);
+    return h('a', { class: `recipe-card recipe-link ${off ? 'off' : ''}`, href: recipeLink(r.id) },
+      h('div', { class: `recipe-art t-${r.type}` }, icon(r.type === 'snack' ? 'heart' : r.type === 'ontbijt' ? 'today' : 'flame')),
+      h('div', {},
+        h('div', { class: 'recipe-name' }, r.name),
+        h('div', { class: 'meal-meta' }, `${nl(m.kcal)} kcal`, r.minutes ? ` · ${r.totalMinutes || r.minutes} min` : ''),
+        off ? h('div', { class: 'small warn' }, 'Wordt niet voorgesteld') : null));
   };
   // zoekveld blijft staan (anders sluit iOS bij elke letter het toetsenbord), enkel de lijst wisselt
   const grid = h('div', { class: 'grid' });
   const clear = h('button', { class: 'icon-btn small-btn search-clear', 'aria-label': 'Zoekterm wissen', hidden: !search,
     onclick: () => { search = ''; input.value = ''; draw(); input.focus(); } }, icon('x'));
-  const input = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Zoek: scampi, pasta, rijst, ...', enterkeyhint: 'search', value: search,
+  const input = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Zoek: kip, witloof, kabeljauw, ...', enterkeyhint: 'search', value: search,
     oninput: () => { search = input.value; draw(); } });
   const draw = () => {
     clear.hidden = !search;
@@ -68,9 +56,6 @@ export function renderRecipes(rerender) {
     h('div', { class: 'chips scroll' }, FILTERS.map(([key, label]) => h('button', {
       class: `chip-btn ${key === activeFilter ? 'on' : ''}`, onclick: () => { activeFilter = key; rerender(); },
     }, label))),
-    picked.length ? h('div', { class: 'card' }, listRow('#/kooklijst', `${picked.length} ${picked.length === 1 ? 'recept' : 'recepten'} gekozen`,
-      'Bekijk wat je moet kopen', icon('cart', 'accent')))
-      : h('p', { class: 'small muted' }, 'Vink recepten aan om er een boodschappenlijst van te maken.'),
     grid);
 }
 
@@ -100,7 +85,7 @@ function ingredientSheet(r, ing, i, factor, portions, done) {
   const base = r.base?.[i] || r.ingredients[i];
   const option = (x) => {
     const m = recipeMacros({ ...r, exact: null, ingredients: r.ingredients.map((e, j) => (j === i ? [x, swapAmount(base[0], x, base[1])] : e)) }, factor);
-    return { title: FOODS[x].n, sub: `${x === ing.orig ? 'Origineel · ' : ''}${nl(m.kcal)} kcal · ${m.p} g eiwit per portie`,
+    return { title: FOODS[x].n, sub: `${x === ing.orig ? 'Origineel · ' : ''}${nl(m.kcal)} kcal per portie`,
       onClick: () => { fs.setSwap(r.id, ing.orig, ing.id, x); finish(`${FOODS[x].n} in de plaats van ${FOODS[ing.id].n}`); } };
   };
   const opts = [...(ing.orig !== ing.id ? [ing.orig] : []), ...swapOptions(ing.orig).filter((x) => x !== ing.id)];
@@ -132,7 +117,6 @@ export function renderRecipe(rerender, id, query) {
   const factor = Number(query.get('f')) || 1;
   let portions = Number(query.get('n')) || 1;
   const off = excludedIds().includes(r.id);
-  const picked = fs.cookList().ids.includes(r.id);
   const mine = fs.withAmounts(r), custom = mine !== r;
 
   const ingWrap = h('div');
@@ -162,11 +146,8 @@ export function renderRecipe(rerender, id, query) {
       h('h1', {}, r.name),
       h('div', { class: 'chips' },
         r.minutes ? chip([icon('clock', 'tiny'), ` ${r.minutes} min${r.totalMinutes ? ` (totaal ${r.totalMinutes})` : ''}`]) : null,
-        r.mealprep ? chip([icon('box', 'tiny'), ` meal prep · ${r.keeps} dagen koelkast`], 'accent') : null,
         r.freezes ? chip([icon('snow', 'tiny'), ' kan in de vriezer']) : null,
-        r.office ? chip([icon('office', 'tiny'), ' meeneembaar']) : null,
-        r.airfryer ? chip([icon('flame', 'tiny'), ' airfryer']) : null,
-        r.fresh ? chip('vers koken') : null)),
+        r.airfryer ? chip([icon('flame', 'tiny'), ' airfryer']) : null)),
     h('div', { class: 'small muted' }, custom ? 'Per portie, met jouw hoeveelheden'
       : factor !== 1 ? `Per portie, aangepast aan jouw doel (× ${nl(factor, 2)})` : 'Per portie'),
     macroTiles(recipeMacros(mine, factor)),
@@ -182,29 +163,13 @@ export function renderRecipe(rerender, id, query) {
     r.tip ? h('div', { class: 'card tip' }, h('b', {}, 'Tip '), r.tip) : null,
     r.stomachTip && fs.foodSettings().stomach ? h('div', { class: 'card tip' }, r.stomachTip) : null,
     source,
-    h('button', { class: 'btn wide', onclick: () => { toggleCook(r.id); rerender(); } },
-      icon(picked ? 'x' : 'cart'), picked ? 'Van kooklijst halen' : 'Op kooklijst zetten'),
     h('button', {
       class: 'btn ghost wide',
       onclick: () => {
         store.update((s) => { s.food = { ...s.food, excluded: toggleIn(s.food?.excluded || [], r.id) }; });
-        toast(off ? 'Wordt terug voorgesteld' : 'Wordt niet meer voorgesteld in nieuwe weekmenu\'s');
+        fs.replanFromThisWeek(mondayOf(today()));
+        toast(off ? 'Wordt terug voorgesteld' : 'Wordt niet meer voorgesteld');
         rerender();
       },
-    }, off ? 'Terug voorstellen in weekmenu' : 'Niet meer voorstellen'));
-}
-
-/** Werkwijze voor een meal-prepbeurt: alle gerechten in één keer (#/mealprep/<maandag>/<zondag|woensdag>). */
-export function renderPrep(monday, when) {
-  const plan = fs.ensurePlan(monday);
-  const session = plan && prepSessions(plan).find((s) => s.when === when);
-  if (!session) return h('div', { class: 'page' }, back(), h('p', {}, 'Geen meal prep gevonden.'));
-  const { shared, steps } = prepPlan(session);
-  return h('div', { class: 'page recipe' }, back(),
-    h('h1', {}, `Meal prep ${when}`),
-    h('p', { class: 'muted' }, `${session.items.map((i) => i.recipe.name).join(' + ')}${session.minutes ? ` · ± ${session.minutes} min` : ''}`),
-    shared.length ? h('div', { class: 'card' }, h('h2', {}, 'In één keer'), h('ul', { class: 'shared' }, shared.map((s) =>
-      h('li', {}, h('b', {}, s.name), ` ${s.parts.join(' + ')}. `, h('span', { class: 'muted' }, s.hint))))) : null,
-    h('div', { class: 'card' }, h('h2', {}, 'Werkwijze'), h('ol', { class: 'steps' }, steps.map((s) =>
-      h('li', {}, h('div', { class: 'small muted' }, s.recipe), stepText(s.text))))));
+    }, off ? 'Terug voorstellen' : 'Niet meer voorstellen'));
 }

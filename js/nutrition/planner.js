@@ -11,22 +11,16 @@ export const SLOT_LABELS = {
   ontbijt: 'Ontbijt', snack1: 'Tussendoortje', middag: 'Middag', snack2: 'Tussendoortje', avond: 'Avond',
 };
 
-export const PREP_PRESETS = {
-  'zo-wo': { label: 'Zondag + woensdag', help: 'Zondag koken voor ma–wo, woensdag voor wo–za (telkens max. 1 uur). Weekend vers.' },
-  zo: { label: 'Enkel zondag', help: 'Zondag max. 1 uur koken voor de hele week; porties voor do–za invriezen.' },
-  geen: { label: 'Geen meal prep', help: 'Elke dag vers koken.' },
-};
 
 /** Standaardinstellingen voor het eetschema. */
 export const DEFAULT_FOOD_SETTINGS = {
   officeDays: [],            // geen kantoordagen
   officeLunch: 'out',        // 'out' = buiten eten, 'prep' = meal prep meenemen
-  prep: 'zo-wo',
+  prep: 'geen',              // geen meal prep: de voorstellen zijn elke dag vers
   snacksAtOffice: true,      // tussendoortjes op kantoordagen, enkel meeneembare (was officeSnacks, standaard uit)
   snacks: 1,                 // tussendoortjes per dag (0–2), herstelsnack na de training komt erbij
-  freeMeals: 2,              // vrije maaltijden per week (pizza, restaurant, ...)
+  freeMeals: 0,              // vrije maaltijden per week (pizza, restaurant, ...)
   familyDinner: false,       // zondagavond bij familie (pannenkoeken of broodjes)
-  mode: 'menu',              // 'menu' = weekmenu met meal prep, 'free' = zelf ingeven wat je at (budget)
   excluded: [],              // recept-id's die je niet wil
   notEat: [],                // ingrediënten die je niet eet (foodId): recepten ermee worden nooit voorgesteld
   less: [],                  // ingrediënten liever niet te vaak (bv. ei): recepten ermee minder vaak
@@ -37,12 +31,12 @@ export const DEFAULT_FOOD_SETTINGS = {
 
 const PLURAL = {
   ei: 'eieren', banaan: 'bananen', appel: 'appels', wrap: 'tortillawraps (large)', rijstwafel: 'rijstwafels',
-  citroen: 'citroenen', bouillon: 'bouillonblokjes', pudding: 'proteïnepuddings', eiwitreep: 'proteïnerepen', mandarijn: 'mandarijnen',
+  citroen: 'citroenen', bouillon: 'bouillonblokjes', pudding: 'HiPRO puddings', alprovanille: 'Alpro desserts', baguette: 'kleine baguettes', eiwitreep: 'proteïnerepen', mandarijn: 'mandarijnen',
 };
 
 export const recipeById = (id) => RECIPES.find((r) => r.id === id);
-export const officeOption = (id) => OFFICE_OPTIONS.find((o) => o.id === id);
-export const familyOption = (id) => FAMILY_OPTIONS.find((o) => o.id === id) || FAMILY_OPTIONS[0];
+const officeOption = (id) => OFFICE_OPTIONS.find((o) => o.id === id);
+const familyOption = (id) => FAMILY_OPTIONS.find((o) => o.id === id) || FAMILY_OPTIONS[0];
 /** Vaste maaltijd buiten het menu (kantoor, vrij, familie): geen recept, niets te koken of te kopen. */
 const outside = (e) => e.office || e.free || e.family;
 
@@ -317,7 +311,7 @@ export function generateWeek(monday, settings, t, opts = {}) {
   const basket = new Set();
   const groupUse = new Map();
   const less = (r) => r.ingredients.some(([id]) => s.less.includes(id));
-  const groups = (r) => [...groupsOf(r), ...(s.stomach && r.heavy ? ['maag'] : []), ...(less(r) ? ['minder'] : [])];
+  const groups = (r) => [...groupsOf(r), ...(s.stomach && r.heavy ? ['maag'] : []), ...(less(r) ? ['minder'] : []), ...(r.lunch ? [r.id] : [])];
   const liked = (r) => Math.min(3, new Set(r.ingredients.map(([id]) => id).filter((id) => s.like.includes(id))).size);
   const jitter = new Map(pool.map((r) => [r.id, random() * 2 + (avoid.has(r.id) ? 2 : 0) + (less(r) ? 3 : 0) - 1.5 * liked(r)]));
   const take = (r) => {
@@ -401,7 +395,7 @@ export function generateWeek(monday, settings, t, opts = {}) {
     const fresh = mains.filter((x) => !used.has(x.id) && ok(x));
     const r = cheapest(fresh.filter((x) => !avoid.has(x.id)), bonus) || cheapest(fresh, bonus)
       || cheapest(mains.filter(ok), bonus) || cheapest(mains, bonus);
-    used.add(r.id);
+    if (!r.lunch) used.add(r.id); // baguette en soep mogen vaker terugkomen (afwisseling via groups)
     return take(r);
   };
   const avgMain = (slots) => slots.reduce((sum, sl) => sum + mt[sl.date].main, 0) / slots.length;
@@ -429,13 +423,15 @@ export function generateWeek(monday, settings, t, opts = {}) {
     });
   }
 
-  // vers: alles wat nog leeg is; weekend liefst een vers gerecht
+  // vers: alles wat nog leeg is; weekend liefst een vers gerecht, 's middags vaak baguette of soep (lunch), 's avonds nooit
   for (let i = 0; i < 14; i++) {
     const { day, slot } = slotOf(i);
     const date = dates[day];
     if (covered.has(i) || days[date][slot]) continue;
     const weekend = day >= 5;
-    const r = nextMain((x) => weekend || (x.totalMinutes ?? x.minutes ?? 30) <= 35, (x) => (weekend && x.fresh ? -1 : 0));
+    const prev = slot === 'middag' && day ? days[dates[day - 1]].middag?.recipe : null; // niet 2 dagen na elkaar dezelfde middag
+    const r = nextMain((x) => x.id !== prev && (slot === 'middag' || !x.lunch) && (weekend || (x.totalMinutes ?? x.minutes ?? 30) <= 35),
+      (x) => (weekend && x.fresh ? -1 : 0) + (slot === 'middag' && x.lunch ? -3 : 0));
     days[date][slot] = { recipe: r.id, factor: factorFor(r, mt[date].main) };
   }
 
@@ -506,14 +502,14 @@ export function swapMeal(plan, date, slot, settings, t, nextId) {
   const s = { ...DEFAULT_FOOD_SETTINGS, ...settings };
   const inPlan = new Set(mainRecipeIds(p));
   const random = rng(`${date}${slot}${Date.now()}`);
-  const pool = shuffle(available(s, date), random).filter((r) => r.type === current.type && r.id !== current.id && !r.postWorkout);
+  const pool = shuffle(available(s, date), random).filter((r) => r.type === current.type && r.id !== current.id && !r.postWorkout && (slot === 'middag' || !r.lunch));
   const office = s.officeDays.includes(dayIndex(date));
   let next = nextId && recipeById(nextId);
   if (next) { /* zelf gekozen */
   } else if (entry.batch) {
     next = pick(pool, (r) => r.mealprep && !inPlan.has(r.id), (r) => r.mealprep);
   } else if (current.type === 'hoofd') {
-    next = pick(pool, (r) => !inPlan.has(r.id) && (!!r.fresh === !!current.fresh), (r) => !inPlan.has(r.id));
+    next = pick(pool, (r) => !inPlan.has(r.id) && !!r.lunch === !!current.lunch, (r) => !inPlan.has(r.id));
   } else if (current.type === 'snack') {
     next = pick(pool, (r) => !!r.protein === !!current.protein && (!office || r.office), () => true);
   } else {
@@ -649,17 +645,6 @@ export function shoppingList(plan, fromDate = plan.monday, toDate = addDays(plan
   for (const [date, day] of Object.entries(plan.days)) {
     if (date >= fromDate && date <= toDate) for (const slot of SLOTS) addEntry(totals, day[slot]);
   }
-  return formatList(totals);
-}
-
-/** Kooklijst: standaard en maximum aantal dagen per recept (meal prep zolang het goed blijft, vers 1 dag, tussendoortjes langer). */
-export const cookDays = (r) => (r.mealprep ? Math.min(2, r.keeps || 2) : r.type === 'snack' ? 3 : 1);
-export const cookMax = (r) => (r.mealprep ? r.keeps || 3 : 7);
-
-/** Boodschappen voor zelf gekozen recepten (kooklijst): [[id, porties]], basisportie. */
-export function recipeShopping(entries) {
-  const totals = new Map();
-  for (const [id, n] of entries) if (recipeById(id)) addRecipe(totals, recipeById(id), 1, n);
   return formatList(totals);
 }
 

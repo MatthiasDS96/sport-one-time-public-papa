@@ -133,24 +133,13 @@ h3 { margin: 0; font-size: 18px; }
   display: inline-flex; align-items: center; justify-content: center; color: transparent;
 }
 .check .icon { width: 18px; height: 18px; stroke-width: 3; }
-.check.on, .shop-item.on .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.check.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-.prep-card .prep-group { margin-top: 10px; }
-.prep-line { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); font-weight: 600; }
-.prep-line span:first-child { flex: 1; }
-.prep-go { width: 100%; margin-top: 8px; background: var(--card-2); }
 .shared { margin: 0; padding-left: 18px; }
 .shared li { margin: 0 0 8px; }
 
 /* ---------- week ---------- */
 .day.is-today { outline: 2px solid var(--accent); }
-.day-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-.day-head b { text-transform: capitalize; }
-.day-line { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 8px; padding: 4px 0;
-  border-top: 1px solid var(--border); font-size: 14px; }
-.day-line .slot { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
-.day-line .name { min-width: 0; }
-.day-line.eaten .name { color: var(--muted); }
 
 /* ---------- recepten ---------- */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
@@ -170,7 +159,6 @@ h3 { margin: 0; font-size: 18px; }
 .search input { padding-right: 44px; }
 .search input::-webkit-search-cancel-button { display: none; }
 .search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
-.shop-item .stepper b { min-width: 62px; text-align: center; }
 .recipe-art { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex: none; }
 .recipe-art .icon { width: 26px; height: 26px; }
 .t-ontbijt { background: linear-gradient(135deg, #3a2f12, #2a2414); color: var(--gold); }
@@ -208,19 +196,6 @@ details.more summary { color: var(--accent); font-weight: 600; padding: 8px 0; c
 .tip { border-left: 4px solid var(--accent); }
 
 /* ---------- boodschappen ---------- */
-.progress-card { display: flex; flex-direction: column; gap: 8px; }
-.shop-group h2 { margin-bottom: 4px; }
-.shop-item { display: flex; align-items: center; gap: 8px; width: 100%; border-top: 1px solid var(--border); }
-.shop-main { flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; min-width: 0; }
-.shop-price { font-weight: 700; font-size: 14px; white-space: nowrap; padding: 6px 0 6px 8px; }
-.shop-price.own { color: var(--accent); }
-.shop-totals { margin: 12px 0 4px; }
-.shop-totals .tile-value { font-size: 17px; }
-.shop-item .check { width: 26px; height: 26px; }
-.shop-item .check .icon { width: 15px; height: 15px; }
-.shop-name { flex: 1; }
-.shop-qty { display: block; color: var(--muted); font-size: 13px; }
-.shop-item.on .shop-name { text-decoration: line-through; color: var(--muted); }
 
 /* ---------- formulieren ---------- */
 .form { display: flex; flex-direction: column; gap: 14px; }
@@ -354,17 +329,6 @@ button.ex-row { width: 100%; text-align: left; background: none; border-left: 0;
   display: flex; align-items: center; justify-content: center; margin: 20px 0 10px; }
 .done-hero .logo .icon { width: 40px; height: 40px; stroke-width: 3; }
 
-/* ---------- rust ---------- */
-.calm .wo-title b { text-align: center; }
-.orb-wrap { position: relative; width: 260px; height: 260px; margin: 24px auto 8px; display: flex; align-items: center; justify-content: center; }
-.orb { position: absolute; inset: 0; border-radius: 50%; transform: scale(0.55);
-  background: radial-gradient(circle at 50% 40%, rgba(198, 255, 61, 0.55), rgba(61, 169, 255, 0.25) 60%, rgba(61, 169, 255, 0.08));
-  box-shadow: 0 0 60px rgba(198, 255, 61, 0.18); }
-.orb-label { position: relative; text-align: center; padding: 0 30px; }
-.orb-text { font-size: 19px; font-weight: 700; }
-.orb-count { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; min-height: 48px; }
-.calm-step { font-size: 20px; line-height: 1.45; text-align: center; margin: 12px 8px; min-height: 84px; }
-.calm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lvl .icon.tiny { color: var(--accent); }
 [hidden] { display: none !important; }
 

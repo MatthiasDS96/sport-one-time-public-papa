@@ -1,26 +1,29 @@
-// Veelgegeten dingen voor de vrije modus (zelf ingeven), per portie: k = kcal, p/c/f = gram eiwit/koolhydraten/vet.
+// Veelgegeten dingen voor het ingeven, per portie: k = kcal, p/c/f = gram eiwit/koolhydraten/vet.
 // ok = goed tussendoortje (eiwit, fruit, noten): telt niet als snoepen. sweet = snelknop bij Snoep en frisdrank (Vandaag). count = per stuk (wraps: 1 stuk = 1 portie). Schattingen; online zoeken (Open Food Facts) of zelf invullen voor iets anders.
 import { EXTRA_FOODS } from './recipes.js';
 
 const PC = ['stuk', 'stuks']; // fruit: per stuk
 
 const OWN = [
+  // vaste dingen (top = bovenaan bij de goede tussendoortjes)
+  { name: '3 witte boterhammen met boter', k: 345, p: 9, c: 51, f: 10 },
+  { name: 'Glas chocomelk (25 cl, halfvol)', k: 165, p: 9, c: 25, f: 4, ok: true },
+  { name: 'Kleine baguette met hesp', k: 350, p: 17, c: 55, f: 7 },
+  { name: 'Kleine baguette met kaas', k: 450, p: 19, c: 54, f: 17 },
+  { name: 'Kom groentesoep', k: 120, p: 4, c: 15, f: 4 },
+  { name: 'HiPRO pudding vanille (pot 200 g)', k: 150, p: 20, c: 13, f: 3, ok: true, top: true },
+  { name: 'Alpro dessert vanille (potje 125 g)', k: 105, p: 4, c: 16, f: 3, ok: true, top: true },
   // ontbijt en brood
   { name: '3 boterhammen met choco', k: 500, p: 13, c: 75, f: 17 },
   { name: '2 boterhammen met choco', k: 335, p: 9, c: 50, f: 11 },
   { name: 'Boterham met choco', k: 170, p: 4, c: 25, f: 6 },
   { name: 'Boterham met confituur', k: 135, p: 3, c: 28, f: 1 },
-  { name: 'Boterham met hesp', k: 120, p: 9, c: 14, f: 3 },
+  { name: 'Boterham met hesp', k: 120, p: 9, c: 14, f: 3, ok: true, top: true },
   { name: 'Boterham met pindakaas', k: 180, p: 7, c: 15, f: 10 },
   { name: 'Sneetje wit brood', k: 90, p: 3, c: 17, f: 1 },
   { name: 'Sneetje bruin brood', k: 85, p: 4, c: 14, f: 1 },
   { name: 'Boter op brood (per boterham)', k: 35, p: 0, c: 0, f: 4 },
-  { name: 'Granola met chocolade en melk (kom)', k: 310, p: 12, c: 42, f: 11 },
   { name: 'Cornflakes met melk (kom)', k: 240, p: 10, c: 42, f: 4 },
-  { name: 'Yoghurt met fruit', k: 180, p: 8, c: 28, f: 4, ok: true },
-  { name: 'Skyr natuur 0% vet (potje 150 g)', k: 95, p: 17, c: 6, f: 0, ok: true, top: true },
-  { name: 'Skyr 0% met fruit (banaan, appel of 2 mandarijnen)', k: 175, p: 18, c: 27, f: 0, ok: true, top: true },
-  { name: 'Griekse yoghurt 0% vet (150 g)', k: 85, p: 15, c: 6, f: 0, ok: true },
   { name: 'Roerei (2 eieren)', k: 200, p: 14, c: 1, f: 15 },
   { name: 'Croissant', k: 230, p: 5, c: 26, f: 12 },
   { name: 'Pistolet met choco', k: 280, p: 7, c: 42, f: 9 },
@@ -32,7 +35,6 @@ const OWN = [
   { name: 'Wrap (broodjeszaak)', k: 450, p: 22, c: 45, f: 19 },
   { name: 'Wrap met kip en groenten (zelfgemaakt)', k: 310, p: 20, c: 36, f: 8, count: ['wrap', 'wraps'] },
   { name: 'Tortillawrap large (zonder vulling)', k: 195, p: 5, c: 33, f: 4, count: ['wrap', 'wraps'] },
-  { name: 'Kom soep', k: 120, p: 4, c: 15, f: 4 },
   { name: 'Soep met balletjes', k: 180, p: 9, c: 15, f: 9 },
   { name: 'Salade met dressing (bistro)', k: 450, p: 25, c: 20, f: 30 },
   // avond
@@ -56,7 +58,6 @@ const OWN = [
   { name: 'Fastfoodmenu (burger, friet, frisdrank)', k: 1100, p: 35, c: 140, f: 45 },
   { name: 'Fried chicken (3 stukken)', k: 750, p: 55, c: 30, f: 45 },
   // tussendoor
-  { name: 'Banaan', k: 105, p: 1, c: 27, f: 0, ok: true, top: true, count: PC },
   { name: 'Appel', k: 80, p: 0, c: 21, f: 0, ok: true, count: PC },
   { name: 'Sinaasappel', k: 65, p: 1, c: 15, f: 0, ok: true, count: PC },
   { name: 'Peer', k: 90, p: 1, c: 23, f: 0, ok: true, count: PC },
@@ -66,7 +67,6 @@ const OWN = [
   { name: '2 mandarijnen', k: 70, p: 1, c: 18, f: 0, ok: true, top: true },
   { name: 'Handje noten (25 g)', k: 160, p: 5, c: 4, f: 14, ok: true },
   { name: 'Rijstwafel', k: 30, p: 1, c: 7, f: 0, ok: true, top: true },
-  { name: '2 rijstwafels met fruit (banaan, appel of 2 mandarijnen)', k: 140, p: 2, c: 32, f: 1, ok: true, top: true },
   { name: 'Hardgekookt ei', k: 75, p: 7, c: 0, f: 5, ok: true },
   { name: '2 hardgekookte eieren', k: 150, p: 13, c: 1, f: 10, ok: true },
   { name: 'Glas melk (25 cl)', k: 115, p: 8, c: 12, f: 4, ok: true },
@@ -78,15 +78,7 @@ const OWN = [
   { name: '2 speculoosjes', k: 70, p: 1, c: 11, f: 3 },
   { name: 'Ijsje', k: 250, p: 4, c: 30, f: 13 },
   { name: 'Zakje snoep (100 g)', k: 350, p: 5, c: 80, f: 0 },
-  { name: 'Proteïnereep', k: 200, p: 20, c: 20, f: 7, ok: true },
-  // veel eiwit, weinig volume (handig bij weinig honger)
-  { name: 'Halve eiwitshake (15 g wei-eiwit met water)', k: 60, p: 12, c: 2, f: 1, ok: true },
-  { name: 'Eiwitshake (30 g wei-eiwit met water)', k: 120, p: 24, c: 3, f: 2, ok: true },
-  { name: 'Eiwitshake met melk (30 g wei-eiwit, 25 cl melk)', k: 235, p: 32, c: 15, f: 6, ok: true },
-  { name: 'Proteïnepudding (potje 200 g)', k: 160, p: 20, c: 14, f: 3, ok: true },
-  { name: 'Proteïnedrink (flesje 250 ml)', k: 150, p: 25, c: 10, f: 2, ok: true },
   { name: 'Kalkoenfilet (3 sneetjes, 60 g)', k: 65, p: 13, c: 1, f: 1, ok: true },
-  { name: 'Grijze garnalen (100 g)', k: 95, p: 20, c: 0, f: 1, ok: true },
   // kerstmarkt, kermis, frituur (ruim geschat)
   { name: 'Hamburger van een kraam (broodje, saus)', k: 650, p: 30, c: 45, f: 38 },
   { name: 'Braadworst met brood', k: 480, p: 18, c: 35, f: 30 },
@@ -123,7 +115,6 @@ const OWN = [
   { name: 'Koffie met melk', k: 20, p: 1, c: 2, f: 1 },
   { name: 'Cappuccino', k: 90, p: 5, c: 8, f: 4 },
   { name: 'Latte macchiato', k: 150, p: 8, c: 12, f: 7 },
-  { name: 'Chocomelk (25 cl)', k: 200, p: 8, c: 28, f: 6, ok: true },
   { name: 'Zwaar bier (33 cl)', k: 280, p: 2, c: 22, f: 0 },
   // sauzen en smeersels per 100 g; u = voorgestelde eenheid (soeplepel ± 15 g, koffielepel ± 5 g)
   ...[['Mayonaise', 680, 1, 2, 75], ['Ketchup', 110, 1, 25, 0], ['Curryketchup', 120, 1, 27, 0], ['Andalousesaus', 450, 1, 12, 44],

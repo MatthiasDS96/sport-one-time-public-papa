@@ -10,7 +10,7 @@ export function renderMyFoods(rerender) {
     h('p', { class: 'small muted' }, 'Wat je eerder ingaf of online vond. Deze lijst verschijnt bij Recent en Snel toevoegen. Tik om aan te passen.'),
     h('button', { class: 'btn primary wide', onclick: () => editor(null, rerender) }, icon('plus'), 'Nieuw product'),
     list.length ? list.map((x, i) => row({ name: x.name,
-      meta: `${nl(x.k)} kcal${x.p ? ` · ${x.p} g eiwit` : ''} ${x.per ? 'per 100 g' : 'per portie'}`,
+      meta: `${nl(x.k)} kcal ${x.per ? 'per 100 g' : 'per portie'}`,
       target: () => editor(i, rerender),
       remove: () => { if (confirm(`"${x.name}" verwijderen uit je producten? Wat je al at, blijft staan.`)) { fs.removeMyFood(i); rerender(); } } }))
       : h('p', { class: 'muted' }, 'Nog geen eigen producten. Ze komen er vanzelf bij als je eten ingeeft.'));

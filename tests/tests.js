@@ -7,17 +7,16 @@ import { QUICK_FOODS } from '../js/data/quick-foods.js';
 import {
   generateWeek, recipeMacros, factorFor, roundAmount, scaledIngredients, shoppingList, dayTotals,
   rescale,
-  shoppingTrips, recipeShopping, cookDays, cookMax, officeBreakfasts, swapMeal, displayAmount, piecesOf, eatenPortion, SLOTS, recipeById, prepSessions, prepPlan, PREP_MAX_MINUTES, setFree, freeCount, FREE_KCAL, recipeIds, familyDinner, firstPart,
+  shoppingTrips, officeBreakfasts, swapMeal, displayAmount, piecesOf, eatenPortion, SLOTS, recipeById, prepSessions, prepPlan, PREP_MAX_MINUTES, setFree, freeCount, FREE_KCAL, recipeIds, familyDinner, firstPart,
   recipeFoods, applySwaps, swapAmount, swapOptions,
 } from '../js/nutrition/planner.js';
 import { fromBelgian, mondayOf, dayIndex, addDays } from '../js/dates.js';
 import { muscleZones } from '../js/training/muscles.js';
-import { weekReview, proteinIdea } from '../js/review.js';
+import { weekReview } from '../js/review.js';
 import { bodyFat, weightTrend, signedKg, weekly } from '../js/measure.js';
 import { parseBackup, backupDue, prune } from '../js/store.js';
 import { progressOf } from '../js/progress.js';
 import { monthGrid, shiftMonth, foodMark, monthStats } from '../js/calendar.js';
-import { POSTURE_EXERCISES, DESK_TIPS } from '../js/posture.js';
 import { byCode } from '../js/training/catalog.js';
 
 const results = [];
@@ -42,8 +41,8 @@ function ok(cond, msg) {
 
 const profile = { sex: 'm', birth: '1995-06-15', height: 178, weight: 75, goal: 'recomp', trainingDays: 3 };
 const t = targets(profile, '2026-11-08');
-// vaste testinstellingen, los van de standaard van deze versie (die is op papa afgestemd)
-const settings = { officeDays: [1, 3], officeLunch: 'out', prep: 'zo-wo', excluded: [], familyDinner: true, stomach: false, notEat: [], less: [], like: [] };
+// vaste testinstellingen zoals deze versie ze altijd gebruikt (foodSettings): geen kantoor, meal prep, vrije maaltijden of familie
+const settings = { officeDays: [], prep: 'geen', freeMeals: 0, familyDinner: false, excluded: [], stomach: false, notEat: [], less: [], like: [] };
 
 test('leeftijd', () => {
   eq(ageOn('2000-02-01', '2026-11-08'), 26);
@@ -64,21 +63,11 @@ test('alle ingrediënten bestaan', () => {
   for (const r of RECIPES) for (const [id] of r.ingredients) ok(FOODS[id], `${r.id}: ${id}`);
 });
 
-test('niets dat de gebruiker niet lust', () => {
-  const banned = [/aubergine/, /olijven/, /geitenkaas/, /platte kaas/, /witte pens/, /(^| )kaas/, /mossel/, /stoofvlees/, /zalm/, /tonijn/, /peterselie/,
-    /gember/, /^look/, /^ui$/, /lente-ui/];
-  for (const r of RECIPES) {
-    for (const [id] of r.ingredients) {
-      const n = FOODS[id].n.toLowerCase();
-      for (const b of banned) ok(!b.test(n), `${r.id} bevat ${n}`);
-    }
-  }
-});
 
 test('recepten hebben realistische kcal', () => {
   for (const r of RECIPES) {
     const m = recipeMacros(r);
-    if (r.type === 'hoofd') ok(m.kcal >= 450 && m.kcal <= 700, `${r.id}: ${m.kcal} kcal`);
+    if (r.type === 'hoofd') ok(m.kcal >= (r.lunch ? 400 : 450) && m.kcal <= (r.lunch ? 750 : 700), `${r.id}: ${m.kcal} kcal`);
     if (r.type === 'ontbijt') ok(m.kcal >= 350 && m.kcal <= 550, `${r.id}: ${m.kcal} kcal`);
     if (r.type === 'snack') ok(m.kcal >= 100 && m.kcal <= 260, `${r.id}: ${m.kcal} kcal`);
     ok(r.steps.length >= 1, `${r.id} heeft geen stappen`);
@@ -103,110 +92,17 @@ test('weergave hoeveelheden', () => {
   eq(displayAmount('kipfilet', 1450).qty, '1,5 kg');
 });
 
-test('schaalfactor binnen grenzen', () => {
-  const r = recipeById('kip-teriyaki');
-  const f = factorFor(r, 600);
-  ok(f >= 0.7 && f <= 1.6, `factor ${f}`);
-  ok(Math.abs(recipeMacros(r, f).kcal - 600) < 60, `kcal ${recipeMacros(r, f).kcal}`);
-});
 
 const plan = generateWeek('2026-11-09', settings, t, { seed: 1 });
 
-test('weekplan heeft alle maaltijden', () => {
-  const dates = Object.keys(plan.days);
-  eq(dates.length, 7);
-  for (const d of dates) for (const s of SLOTS) {
-    const office = ['2026-11-10', '2026-11-12'].includes(d);
-    if (!s.startsWith('snack')) ok(plan.days[d][s], `${d} ${s}`);
-    ok(plan.days[d].snack1 && !plan.days[d].snack2, `${d}: één tussendoortje`);
-    if (office) ok(recipeById(plan.days[d].snack1.recipe).office, `${d}: meeneembaar tussendoortje op kantoor`);
-  }
-});
 
 
-test('gekookte eieren horen bij de meal prep', () => {
-  const p = JSON.parse(JSON.stringify(plan));
-  for (const day of Object.values(p.days)) for (const s of SLOTS) if (day[s] && recipeById(day[s].recipe || 'x')?.boiledEggs) delete day[s];
-  p.days['2026-11-09'].ontbijt = { recipe: 'boterhammen-ham-ei', factor: 1 };
-  p.days['2026-11-12'].ontbijt = { recipe: 'boterhammen-beleg', factor: 1 };
-  p.days['2026-11-15'].snack1 = { recipe: 'snack-eieren', factor: 1 };
-  const s = prepSessions(p);
-  eq(s.map((x) => x.eggs), [2, 3]);
-  ok(!prepSessions({ ...p, prep: 'geen' }).length, 'geen meal prep: vers koken');
-});
 
-test('recept aanpassen: eigen hoeveelheden en vervangen', () => {
-  const r = recipeById('pasta-bolognese');
-  const own = { ...r, exact: { rundgehakt: 117.5 } };
-  eq(scaledIngredients(own, 1.2, 2).find((i) => i.id === 'rundgehakt').amount, 235);
-  eq(displayAmount('rundgehakt', 235).qty, '235 g');
-  ok(recipeMacros(own, 1).kcal < recipeMacros(r, 1).kcal, 'minder gehakt = minder kcal');
-  eq(swapOptions('pasta')[0], 'pastawit');
-  ok(swapOptions('komkommer').slice(0, 3).includes('appel'), 'komkommer → ook fruit');
-  ok(Math.abs(swapAmount('rijst', 'aardappel', 75) * FOODS.aardappel.k - 75 * FOODS.rijst.k) < 1, 'rijst ↔ aardappel: zelfde kcal');
-  eq(swapAmount('komkommer', 'paprika', 80), 80);
-  applySwaps({ 'pasta-bolognese': { pasta: 'pastawit' } });
-  const sw = scaledIngredients(recipeById('pasta-bolognese'));
-  ok(sw.some((i) => i.id === 'pastawit' && i.orig === 'pasta') && !sw.some((i) => i.id === 'pasta'), 'vervangen');
-  applySwaps({});
-  ok(recipeById('pasta-bolognese').ingredients.some(([id]) => id === 'pasta'), 'terugzetten');
-  for (const x of RECIPES) if (x.source) ok(/^https:\/\//.test(x.source), `${x.id}: bron`);
-});
 
-test('meal prep: werkwijze in één keer', () => {
-  for (const r of RECIPES.filter((x) => x.type === 'hoofd' && x.mealprep)) {
-    ok(r.phases && r.phases.length === r.steps.length && /^[OWSBPA]+$/.test(r.phases), `${r.id}: fases ${r.phases}`);
-  }
-  const item = (id) => ({ recipe: recipeById(id), batch: { factor: 1 }, portions: 2 });
-  const pp = prepPlan({ items: [item('pasta-kip-champignons'), item('butternut-kip')], eggs: 4 });
-  eq(pp.steps.length, 6 + 8 + 1 + 1);
-  ok(pp.steps[0].text.includes('oven') && pp.steps[1].text.includes('bakplaat'), 'butternut eerst in de oven');
-  ok(pp.steps.findIndex((s) => s.recipe === 'Eieren') < pp.steps.findIndex((s) => s.text.startsWith('Bak de kip')), 'eieren bij het water');
-  eq(pp.steps.at(-1).recipe, 'Opbergen');
-  const kip = pp.shared.find((s) => s.name === FOODS.kipfilet.n);
-  ok(kip && kip.parts.length === 2 && kip.hint.includes('in één keer'), 'kipfilet in één keer');
-  for (const r of [recipeById('pasta-kip-champignons'), recipeById('butternut-kip')]) {
-    let last = -1;
-    for (const st of r.steps) { const i = pp.steps.findIndex((s) => s.text === st); ok(i > last, `${r.id}: volgorde`); last = i; }
-  }
-});
 
-test('kantoordagen: middag buiten de deur', () => {
-  ok(plan.days['2026-11-10'].middag.office, 'dinsdag');
-  ok(plan.days['2026-11-12'].middag.office, 'donderdag');
-  ok(!plan.days['2026-11-11'].middag.office, 'woensdag');
-});
 
-test('meal prep zondag + woensdag, weekend vers', () => {
-  const whens = [...new Set(plan.batches.map((b) => b.when))];
-  eq(whens, ['zondag', 'woensdag']);
-  const portions = plan.batches.reduce((s, b) => s + b.slots.length, 0);
-  eq(portions, 8); // ma m+a, di a, wo m | wo a, do a, vr m, za m (vr- en za-avond vrij)
-  for (const b of plan.batches) ok(recipeById(b.recipe).mealprep, `${b.recipe} is geen meal prep`);
-  ok(plan.days['2026-11-13'].avond.free && plan.days['2026-11-14'].avond.free, 'vr- en za-avond vrij');
-  ok(!plan.days['2026-11-15'].avond.batch, 'zondagavond vers');
-  const sessions = prepSessions(plan);
-  eq(sessions.length, 2);
-});
 
-test('geen hoofdgerecht dubbel buiten zijn batch', () => {
-  const seen = new Map();
-  for (const [d, day] of Object.entries(plan.days)) {
-    for (const s of ['middag', 'avond']) {
-      const e = day[s];
-      if (!e.recipe) continue;
-      const key = e.batch || `${d}${s}`;
-      if (seen.has(e.recipe)) eq(seen.get(e.recipe), key, `${e.recipe} komt twee keer voor`);
-      seen.set(e.recipe, key);
-    }
-  }
-});
 
-test('dagtotaal dicht bij het doel', () => {
-  const d = dayTotals(plan, '2026-11-09', {}).planned;
-  ok(Math.abs(d.kcal - t.kcal) <= 200, `maandag ${d.kcal} kcal vs ${t.kcal}`);
-  ok(d.p >= t.proteinMin, `eiwit ${d.p} < ${t.proteinMin}`);
-});
 
 test('gegeten telt enkel afgevinkte maaltijden + extra', () => {
   const log = { eaten: { ontbijt: true }, extras: [{ name: 'koekje', kcal: 100, p: 1 }] };
@@ -215,118 +111,16 @@ test('gegeten telt enkel afgevinkte maaltijden + extra', () => {
   eq(d.eaten.kcal, recipeMacros(recipeById(bf.recipe), bf.factor).kcal + 100);
 });
 
-test('kantoorlunch gebruikt gekozen optie', () => {
-  const d1 = dayTotals(plan, '2026-11-10', { eaten: { middag: true }, office: 'kfc' });
-  eq(d1.eaten.kcal, 1000);
-});
-test('kooklijst: porties per dag, zoeken op ingrediënt', () => {
-  const r = RECIPES.find((x) => x.type === 'hoofd');
-  const [id, base] = r.ingredients[0];
-  const one = recipeShopping([[r.id, 1]]).groups.flatMap((g) => g.items).find((i) => i.id === id);
-  const three = recipeShopping([[r.id, 3], ['bestaat-niet', 2]]).groups.flatMap((g) => g.items).find((i) => i.id === id);
-  ok(one && three && three.amount >= one.amount * 2 && one.amount >= base, 'porties niet geschaald');
-  const prep = RECIPES.find((x) => x.mealprep), fresh = RECIPES.find((x) => x.type === 'hoofd' && !x.mealprep), snack = RECIPES.find((x) => x.type === 'snack');
-  eq(cookDays(fresh), 1); eq(cookDays(snack), 3); eq(cookDays(prep), 2); eq(cookMax(prep), prep.keeps);
-  ok(matchFoods('scampi', RECIPES, (x) => x.name + x.ingredients.map(([i]) => FOODS[i].name).join(' ')).length > 0, 'scampi niet gevonden');
-});
 
-test('boodschappenlijst bevat meal-prepporties', () => {
-  const list = shoppingList(plan);
-  const all = list.groups.flatMap((g) => g.items);
-  ok(all.length > 10, 'te weinig items');
-  ok(list.pantry.length > 0, 'geen voorraad');
-  const b = plan.batches[0];
-  const r = recipeById(b.recipe);
-  const main = r.ingredients[0][0];
-  const perPortion = scaledIngredients(r, b.factor, 1)[0].perPortion;
-  const item = all.find((i) => i.id === main);
-  ok(item.amount >= perPortion * b.slots.length, `${main}: ${item.amount} < ${perPortion * b.slots.length}`);
-  ok(!all.some((i) => FOODS[i.id].pantry), 'voorraad hoort apart');
-});
-
-test('boodschappen in twee keer: vers apart, houdbaar en voorraad in één keer', () => {
-  const items = (l) => l.groups.flatMap((g) => g.items);
-  const [a, b] = shoppingTrips(plan).map(items);
-  ok(a.length > 5 && b.length > 0, 'lege beurt');
-  ok(b.some((i) => ['vlees', 'groenten'].includes(FOODS[i.id].cat)), 'geen vers in 2e beurt');
-  eq(shoppingTrips(plan)[1].pantry.length, 0);
-  for (const w of items(shoppingList(plan))) {
-    const both = [a, b].map((l) => l.find((i) => i.id === w.id));
-    ok(both.some(Boolean), `${w.id} ontbreekt`);
-    // tweede keer enkel wat de verpakking van de eerste keer niet dekt
-    if (both[1] && w.amount <= (both[0]?.amount || 0)) ok(false, `${w.id} dubbel`);
-  }
-});
-test('wissel meal prep wisselt de hele batch', () => {
-  const b = plan.batches[0];
-  const first = b.slots[0];
-  const p2 = swapMeal(plan, first.date, first.slot, settings, t);
-  const nb = p2.batches.find((x) => x.id === b.id);
-  ok(nb.recipe !== b.recipe, 'zelfde recept');
-  for (const sl of nb.slots) eq(p2.days[sl.date][sl.slot].recipe, nb.recipe);
-  eq(plan.batches[0].recipe, b.recipe, 'origineel gewijzigd');
-});
 test('weinig stappen: lager onderhoud, trainingen tellen mee', () => {
   const low = targets({ ...profile, steps: 'low' }, '2026-11-08');
   ok(low.maintenance < t.maintenance - 150, `onderhoud ${low.maintenance}`);
   ok(targets({ ...profile, steps: 'low', trainingDays: 1 }, '2026-11-08').maintenance < low.maintenance, 'trainingen tellen niet');
 });
-test('nieuw dagdoel: zelfde menu, kleinere porties, batch samen', () => {
-  const p2 = rescale(plan, 0.9);
-  eq(recipeIds(p2), recipeIds(plan));
-  const b = p2.batches[0];
-  ok(b.factor < plan.batches[0].factor, 'batch niet kleiner');
-  for (const sl of b.slots) eq(p2.days[sl.date][sl.slot].factor, b.factor);
-});
-test('wraps: 2 per portie (schalen niet mee), afvinken per stuk met eigen kcal per wrap', () => {
-  const r = recipeById('kip-wraps');
-  for (const f of [0.7, 1, 1.6]) eq(scaledIngredients(r, f).find((i) => i.id === 'wrap').perPortion, 2, `factor ${f}`);
-  eq(displayAmount('wrap', 2).qty, '2');
-  const pc = piecesOf(r, 1.5);
-  eq([pc.n, pc.one, pc.many, pc.kcal], [2, 'wrap', 'wraps', 195]);
-  eq(piecesOf(recipeById('kip-teriyaki')), null);
-  const m = recipeMacros(r, 1.5), two = eatenPortion(r, 1.5, { n: 2 });
-  ok(Math.abs(two.kcal - m.kcal) <= 1 && Math.abs(two.p - m.p) <= 1, `2 wraps = 1 portie (${two.kcal} vs ${m.kcal})`);
-  const three = eatenPortion(r, 1.5, { n: 3 });
-  ok(Math.abs(three.kcal - two.kcal - 195) <= 1, 'extra wrap = enkel de wrap, zelfde vulling');
-  eq(three.name, 'Wraps met kip, komkommer en yoghurtsaus · 3 wraps');
-  eq(eatenPortion(r, 1.5, { n: 3, kcal: 151 }).kcal - three.kcal, -132); // lichtere wraps: 3 × −44 kcal
-  // grootte: hoofdmaaltijd zonder stuks schaalt helemaal, met stuks enkel de vulling
-  const sp = recipeById('kip-teriyaki'), plain = recipeMacros(sp, 1);
-  eq(eatenPortion(sp, 1).kcal, plain.kcal);
-  ok(Math.abs(eatenPortion(sp, 1, { size: 1.5 }).kcal - plain.kcal * 1.5) <= 1, 'groter bord');
-  eq(eatenPortion(sp, 1, { size: 0.75 }).name, `${sp.name} · kleiner`);
-  ok(Math.abs(eatenPortion(r, 1.5, { n: 2, size: 1.5 }).kcal - two.kcal - (m.kcal - 2 * 195) / 2) <= 1, 'meer vulling');
-  const oil = scaledIngredients(r, 1.5).find((i) => i.id === 'olie').perPortion;
-  ok(Math.abs(two.kcal - eatenPortion(r, 1.5, { n: 2, airfryer: true }).kcal - oil * 8.84) <= 1, 'airfryer: olie telt niet');
-  eq(eatenPortion(sp, 1, { airfryer: true }).kcal, plain.kcal); // enkel bij recepten met orAirfryer
-  // afgevinkt met een eigen hoeveelheid telt i.p.v. de geplande portie
-  const date = plan.monday, slot = SLOTS.find((sl) => plan.days[date][sl] && !plan.days[date][sl].office);
-  const base = dayTotals(plan, date, { eaten: { [slot]: true } }).eaten.kcal;
-  eq(dayTotals(plan, date, { eaten: { [slot]: { name: 'x', kcal: 123, p: 4, c: 0, f: 0 } } }).eaten, { kcal: 123, p: 4, c: 0, f: 0 });
-  ok(base > 0, 'gewoon afvinken telt de portie');
-});
 test('vrije modus: budget krijgt de helft van extra beweging, vervangen training niet', () => {
   const b = freeBudget(t, [{ kcal: 300, replaces: null }, { kcal: 500, replaces: '2026-11-09' }]);
   eq(b.kcal, t.kcal + 150);
   eq(b.burned, 300);
-});
-test('vrije modus: zoeken, portie, product per 100 g', () => {
-  ok(matchFoods('choco boterham', QUICK_FOODS).some((x) => x.name === '3 boterhammen met choco'), 'choco niet gevonden');
-  const scampi = matchFoods('scampi', recipeFoods());
-  ok(scampi.length > 0 && scampi.every((x) => x.k > 0 && x.name), 'gerechten van de app niet te zoeken');
-  eq(mealAt(8), 'ontbijt'); eq(mealAt(12.5), 'middag'); eq(mealAt(19), 'avond');
-  const f = fromProduct({ product_name: 'Granola chocolade', brands: ['xx:Delhaize'], serving_quantity: 50, nutriments: { 'energy-kcal_100g': 430, proteins_100g: 9, carbohydrates_100g: 60, fat_100g: 15 } });
-  eq(f.name, 'Granola chocolade (Delhaize)'); eq(f.g, 50);
-  eq(portion(f, 50).kcal, 215);
-  eq(portion(QUICK_FOODS[0], 2).kcal, QUICK_FOODS[0].k * 2);
-  const mayo = QUICK_FOODS.find((x) => x.name === 'Mayonaise');
-  eq([portion(mayo, 2, 'soeplepel').kcal, portion(mayo, 2, 'soeplepel').name], [204, 'Mayonaise · 2 soeplepels']);
-  eq(portion(f, 1, 'sneetje').name, 'Granola chocolade (Delhaize) · 1 sneetje');
-  const orange = { name: 'Sinaasappel (Delhaize)', k: 47, p: 1, c: 12, f: 0, per: 100, g: 100 };
-  eq([portion(orange, 2, 'stuk').kcal, portion(orange, 2, 'stuk').name], [132, 'Sinaasappel (Delhaize) · 2 stuks']);
-  eq([unitsFor(orange).at(-1)[0], unitsFor({ name: 'Appelsap' }).some(([id]) => id === 'stuk')], ['stuk', false]);
-  eq(fromProduct({ product_name: 'x', nutriments: {} }), null);
 });
 test('vrije modus: ingegeven eten controleren', () => {
   eq(eatenItem({ name: ' Pizza ', kcal: '850,4', p: '30' }), { name: 'Pizza', kcal: 850, p: 30, c: 0, f: 0 });
@@ -369,41 +163,6 @@ test('vooruitgang: trainingen per week en beste set per oefening', () => {
   const e = p.exercises[0];
   eq([e.code, e.first, e.best, e.bestDate, e.times, e.unit], ['WALL_PUSHUP', 8, 10, '2026-11-25', 3, 'herh.']);
 });
-test('gevoelige maag: tips, minder zware gerechten, 5 eetmomenten', () => {
-  const tips = stomachTips([{ name: 'Pizza salami (hele)', kcal: 1050, p: 45 }]);
-  eq(tips.length, 2);
-  ok(tips[0].startsWith('Vettig'), tips[0]);
-  eq(stomachTips([{ name: 'Skyr met fruit', p: 15 }, { name: 'Origineel broodje', p: 10 }]), []);
-  ok(stomachTips([{ name: 'Pintje (25 cl)' }])[0].startsWith('Alcohol'));
-  const pool = ['pasta-bolognese', 'chili-con-carne', 'kip-curry', 'balletjes-tomatensaus', 'wok-varken-noedels', 'nasi-goreng', 'burrito-bowl', 'kabeljauw-spinazie', 'scampi-wok'];
-  const excluded = RECIPES.filter((r) => r.type === 'hoofd' && !pool.includes(r.id)).map((r) => r.id);
-  const heavy = (stomach) => [1, 2, 3, 4, 5, 6].reduce((n, seed) => n
-    + recipeIds(generateWeek('2026-11-09', { ...settings, excluded, stomach }, t, { seed })).filter((id) => recipeById(id).heavy).length, 0);
-  ok(heavy(true) < heavy(false), `zwaar: ${heavy(true)} vs ${heavy(false)}`);
-  const p = generateWeek('2026-11-09', { ...settings, snacks: 1, stomach: true }, t, { seed: 1 });
-  ok(p.days['2026-11-09'].snack1 && p.days['2026-11-09'].snack2, '2 tussendoortjes op een thuisdag');
-});
-test('eet ik niet, liever niet te vaak en ruimte voor snoep', () => {
-  const prefs = { ...settings, officeDays: [], familyDinner: false, stomach: true, notEat: ['champignons', 'paprika', 'pindakaas'] };
-  const ids = (s, seed) => recipeIds(generateWeek('2026-11-09', s, t, { seed }));
-  const eggs = (less) => [1, 2, 3, 4, 5, 6].reduce((n, seed) => n + ids({ ...prefs, less }, seed).filter((id) => recipeById(id).ingredients.some(([f]) => f === 'ei')).length, 0);
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
-    const bad = ids({ ...prefs, less: ['ei'] }, seed).filter((id) => recipeById(id).ingredients.some(([f]) => prefs.notEat.includes(f)));
-    eq(bad, [], `seed ${seed}`);
-  }
-  ok(eggs(['ei']) < eggs([]), `eieren: ${eggs(['ei'])} vs ${eggs([])}`);
-  const like = ['kipfilet', 'biefstuk', 'kalfsvlees', 'kalkoenrollade', 'erwten', 'wortel', 'sla', 'boontjes', 'witloof', 'broccoli', 'bloemkool', 'kabeljauw'];
-  const fav = (l) => [1, 2, 3, 4, 5, 6].reduce((n, seed) => n + ids({ ...prefs, like: l }, seed).filter((id) => recipeById(id).type === 'hoofd' && recipeById(id).ingredients.some(([f]) => like.includes(f))).length, 0);
-  ok(fav(like) > fav([]), `graag: ${fav(like)} vs ${fav([])}`);
-  const week = (treat) => { const p = generateWeek('2026-11-09', { ...prefs, treat }, t, { seed: 1 }); return Object.keys(p.days).reduce((s, d) => s + dayTotals(p, d, {}).planned.kcal, 0) / 7; };
-  const diff = week(0) - week(350);
-  ok(diff > 250 && diff < 450, `snoepruimte ${Math.round(diff)}`);
-  ok(recipeIds(generateWeek('2026-11-09', { ...prefs, notEat: ['brood', 'chocogranola', 'havermout', 'ei', 'melk'] }, t, { seed: 1 })).length > 0, 'alles weg: toch een menu');
-  eq([isTreat({ name: 'Cola (33 cl)' }), isTreat({ name: 'Frangipane (per stuk)' }), isTreat({ name: 'Cola zero (33 cl)' }), isTreat({ name: 'Granola met chocolade en melk (kom)' }), isTreat({ name: 'Rijstwafel', ok: true })],
-    [true, true, false, false, false]);
-  eq(treatKcal([{ name: 'Cola (33 cl)', kcal: 140 }, { name: 'Appel', kcal: 80 }, { name: 'Zakje chips (40 g)', kcal: 215 }]), 355);
-  eq([treatNudge(350, '2026-12-01', '2026-12-15'), treatNudge(350, '2026-12-02', '2026-12-15'), treatNudge(150, '2026-11-01', '2026-12-15'), treatNudge(0, null, '2026-12-15')], [250, null, null, null]);
-});
 test('kalender: weken van de maand, maand verschuiven, totalen', () => {
   const g = monthGrid('2026-12');
   eq([g.length, g[0][0], g.at(-1)[6]], [5, '2026-11-30', '2027-01-03']);
@@ -432,20 +191,13 @@ test('vrije modus: dagbudget schuift mee met de week (pizza op maandag → rest 
   rows[1] = { ...rows[1], eaten: 5000, logged: true };
   eq(dayAllowance(rows, '2026-11-11').adj, -400); // nooit meer dan 400 minder
 });
-test('vrije modus: voorstel blijft tot je het afvinkt of wegdoet, porties geschaald', () => {
+test('vrije modus: voorstel weg na afvinken, eigen hoofdmaaltijd of wegdoen; porties geschaald', () => {
   const planned = [{ slot: 'ontbijt', name: 'Granola', kcal: 400 }, { slot: 'snack1', kcal: 150 }, { slot: 'middag', kcal: 600 }, { slot: 'snack2', kcal: 150 }, { slot: 'avond', kcal: 600 }];
   const s = suggest(planned, [{ meal: 'ontbijt', name: 'Granola' }, { meal: 'middag', name: 'Pizza' }, { meal: 'tussendoor', name: 'Koek', from: 'snack1' }], 1215, ['snack2']);
-  eq(s.slots, ['middag', 'avond']); // pizza laat het middagvoorstel staan
-  eq(s.factor, 1);
+  eq(s.slots, ['avond']); // pizza vervangt het middagvoorstel, koek niet de snack
+  eq(s.factor, 1.3);
   eq(suggest(planned, [], 100).factor, 0.6);
   eq([mealFor('middag', 'avond'), mealFor('avond', 'middag'), mealFor('snack1', 'avond'), mealFor('middag', null)], ['avond', 'avond', 'tussendoor', 'middag']);
-});
-test('vrije modus: goede tussendoortjes tellen niet als snoepen', () => {
-  eq(treats([{ meal: 'tussendoor', ok: true }, { meal: 'tussendoor' }, { meal: 'tussendoor', from: 'snack1', name: 'Skyr' }, { meal: 'avond' }]), 1);
-  ok(QUICK_FOODS.find((x) => x.name === 'Chocomelk (25 cl)').ok, 'chocomelk');
-  // zelf ingevuld of online gezocht: herkend aan de naam, snoepwoorden gaan voor
-  for (const name of ['Appel', 'banaan', '2 Kiwi\'s', 'Griekse yoghurt', 'Hardgekookt ei', 'Handje noten']) ok(isGoodSnack({ name }), name);
-  for (const name of ['Fruitgum', 'Appeltaart', 'Fruitsap', 'Eierkoek', 'Melkchocolade', 'Chips paprika']) ok(!isGoodSnack({ name }), name);
 });
 test('online product: rare of onvolledige gegevens worden overgeslagen', () => {
   eq(fromProduct({ product_name: 'Олія', nutriments: { 'energy-kcal_100g': 800 } }), null);
@@ -454,28 +206,8 @@ test('online product: rare of onvolledige gegevens worden overgeslagen', () => {
   eq(fromProduct({ product_name: 42, nutriments: { 'energy-kcal_100g': 100 } }), null);
   eq(fromProduct({ product_name: 'Crème brûlée', brands: [7, 'xx:Merk'], nutriments: { 'energy-kcal_100g': 250 } }).name, 'Crème brûlée (Merk)');
 });
-test('zelf gekozen gerecht voor meal prep', () => {
-  const b = plan.batches[0], sl = b.slots[0];
-  const id = b.recipe === 'butternut-kip' ? 'pasta-kip-champignons' : 'butternut-kip';
-  const p2 = swapMeal(plan, sl.date, sl.slot, settings, t, id);
-  eq(p2.batches.find((x) => x.id === b.id).recipe, id);
-  for (const s of b.slots) eq(p2.days[s.date][s.slot].recipe, id);
-});
 
-test('seizoen: geen asperges in november', () => {
-  for (let seed = 0; seed < 20; seed++) {
-    const p = generateWeek('2026-11-09', settings, t, { seed });
-    for (const day of Object.values(p.days)) ok(day.avond.recipe !== 'asperges-vlaamse-wijze', `seed ${seed}`);
-  }
-});
 
-test('andere voorkeuren: geen meal prep, meal prep mee naar kantoor', () => {
-  const p = generateWeek('2026-11-09', { ...settings, prep: 'geen', officeLunch: 'prep' }, t, { seed: 3 });
-  eq(p.batches.length, 0);
-  ok(!p.days['2026-11-10'].middag.office, 'geen kantoorlunch');
-  const p2 = generateWeek('2026-11-09', { ...settings, prep: 'zo' }, t, { seed: 3 });
-  eq(new Set(p2.batches.map((b) => b.when)).size, 1);
-});
 
 test('datums', () => {
   eq(fromBelgian('01/02/2000'), '2000-02-01');
@@ -664,23 +396,9 @@ test('voeding: herstelsnack op trainingsdagen', () => {
   ok(recipeById(p.days['2026-11-09'].snack2.recipe).postWorkout, 'na de training');
   ok(!p.days['2026-11-14'].snack2, 'niet op rustdag');
   ok(!p.days['2026-11-10'].snack2, 'geen herstelsnack op een rustdag');
-  ok(!generateWeek('2026-11-09', { ...settings, snacksAtOffice: false }, t, { seed: 1 }).days['2026-11-10'].snack1, 'kantoor zonder tussendoortje (instelling)');
 });
 
-test('tussendoortjes: twee verschillende duos per week', () => {
-  for (const seed of [1, 2, 3]) {
-    const ids = Object.values(generateWeek('2026-11-09', settings, t, { seed }).days).map((d) => d.snack1?.recipe).filter(Boolean);
-    ok(new Set(ids).size >= 4, `seed ${seed}: ${[...new Set(ids)]}`);
-  }
-});
 
-test('voeding: tussendoortjes met fruit naar keuze krijgen voorrang', () => {
-  for (const seed of [1, 2, 3]) {
-    const p = generateWeek('2026-11-09', settings, t, { seed });
-    const ids = Object.values(p.days).flatMap((d) => [d.snack1, d.snack2]).filter((e) => e && !e.post).map((e) => e.recipe);
-    ok(ids.some((id) => recipeById(id).prefer), `seed ${seed}: ${[...new Set(ids)]}`);
-  }
-});
 
 test('alle oefeningen hebben uitleg', () => {
   for (const e of EXERCISES) ok(e.description.length > 20, e.code);
@@ -711,54 +429,6 @@ test('extra gegeten telt ook koolhydraten en vet', () => {
 });
 
 // ================= rust =================
-import { BREATHS, GUIDED, DESK, timeline, totalSeconds, positionAt, calmStats, exerciseById, pelvicExercise, pelvicStatus, calmOnly, PELVIC, PELVIC_RELAX, PELVIC_RELAXER, PELVIC_COMPLAINTS } from '../js/calm/calm.js';
-
-test('rust: tijdlijn vult de gekozen duur', () => {
-  for (const b of BREATHS) for (const m of b.minutes) ok(Math.abs(totalSeconds(timeline(b, m)) - m * 60) <= 10, `${b.id} ${m}`);
-  for (const m of exerciseById('adem').minutes) ok(Math.abs(totalSeconds(timeline(exerciseById('adem'), m)) - m * 60) <= 5, `adem ${m}`);
-  for (const g of GUIDED) ok(timeline(g, g.minutes?.[0]).every((s) => s.text && s.sec > 0), g.id);
-});
-
-test('rust: nek, schouders en rug', () => {
-  eq(DESK.map((d) => [d.id, Math.round(totalSeconds(timeline(exerciseById(d.id))) / 60)]), [['nek', 3], ['schouders', 5], ['rug', 8]]);
-  for (const d of DESK) ok(d.items.every((s) => s.name && s.text && s.sec >= 20 && [undefined, 2].includes(s.sides)), d.id);
-  ok(DESK.every((d) => d.items.filter((s) => !s.video).length <= 1), 'voorbeeldvideo bij (bijna) elke oefening');
-  eq(timeline(exerciseById('nek'))[1].sec, 50); // per kant: 2 × 25 s
-});
-
-test('rust: positie en statistiek', () => {
-  const tl = timeline(exerciseById('kalm'), 1);
-  eq(positionAt(tl, 0), { i: 0, left: 4 });
-  eq(positionAt(tl, 5), { i: 1, left: 5 });
-  eq(positionAt(tl, 999).i, tl.length);
-  const log = [{ date: '2026-11-08', min: 5 }, { date: '2026-11-09', min: 10 }, { date: '2026-11-10', min: 3 }, { date: '2026-11-05', min: 4 }];
-  eq(calmStats(log, '2026-11-11'), { week: 13, streak: 3, total: 22 });
-  eq(calmStats(log, '2026-11-12').streak, 0);
-});
-
-test('bekkenbodem: opbouw, man/vrouw, eigen reeks', () => {
-  const start = pelvicExercise('m', 0);
-  ok(start.steps[1][3].includes('penis') && pelvicExercise('v', 0).steps[1][3].includes('vagina'), 'uitleg per geslacht');
-  const min = (e) => totalSeconds(timeline(e)) / 60;
-  ok(min(start) >= 2.5 && min(start) <= 3.5, `start ${min(start)} min`);
-  ok(min(pelvicExercise('m', 30)) <= 5, 'max. 5 min');
-  eq([pelvicExercise('m', 13).sub, pelvicExercise('m', 14).sub, pelvicExercise('m', 28).sub],
-    ['Liggend · 5 s vasthouden', 'Zittend · 7 s vasthouden', 'Staand · 10 s vasthouden']);
-  eq(timeline(start)[2], { text: 'Knijp', sec: 5, kind: 'out', say: 'Adem uit en hou vast · 1/10' });
-  const log = [{ date: '2026-11-09', id: PELVIC, min: 3 }, { date: '2026-11-10', id: PELVIC, min: 3 }, { date: '2026-11-10', id: 'kalm', min: 5 }];
-  eq(pelvicStatus(log, '2026-11-10'), { done: true, streak: 2, days: 2, level: pelvicStatus([], '2026-11-10').level, rest: false, gentle: false });
-  eq(calmStats(calmOnly(log), '2026-11-10').total, 5);
-  // klachten: ontspannen telt voor de reeks, niet voor de opbouw; na de rustdagen even zachter
-  const relax = [...log, { date: '2026-11-11', id: PELVIC_RELAX, min: 4 }];
-  eq(pelvicStatus(relax, '2026-11-11', '2026-11-12'), { done: true, streak: 3, days: 2, level: pelvicStatus([], '2026-11-10').level, rest: true, gentle: false });
-  eq([pelvicStatus(relax, '2026-11-13', '2026-11-12').gentle, pelvicStatus(relax, '2026-11-17', '2026-11-12').gentle], [true, false]);
-  eq(calmOnly(relax).length, 1);
-  const soft = pelvicExercise('m', 30, true);
-  ok(min(soft) < 2.5 && soft.sub.includes('5 s'), 'zachter na klachten');
-  ok(min(PELVIC_RELAXER) >= 3 && min(PELVIC_RELAXER) <= 5, 'ontspannen 3-5 min');
-  ok(PELVIC_COMPLAINTS.every((c) => c.advice && c.rest >= 0), 'klachten met advies');
-});
-
 test('vetverlies: meer eiwit, doelgewicht en duur', () => {
   const f = targets({ ...profile, goal: 'fatloss', weight: 82 }, '2026-11-28');
   eq(f.protein, 148);
@@ -767,136 +437,23 @@ test('vetverlies: meer eiwit, doelgewicht en duur', () => {
   eq(goalEta({ ...profile, goal: 'muscle', targetWeight: 70 }), null);
 });
 
-test('meal prep: max. 1 uur per beurt, tussendoortjes op kantoor instelbaar', () => {
-  for (const seed of [0, 1, 2, 3, 4]) {
-    for (const prep of ['zo-wo', 'zo']) {
-      for (const s of prepSessions(generateWeek('2026-11-30', { ...settings, prep }, t, { seed }))) ok(s.minutes <= PREP_MAX_MINUTES, `${prep} ${s.when}: ${s.minutes} min`);
-    }
-  }
-  ok(generateWeek('2026-11-30', { ...settings, snacksAtOffice: true }, t, { seed: 1 }).days['2026-12-01'].snack1, 'met tussendoortje');
-});
-
-test('boterhammen enkel op kantoordagen, anders vaak chocoladegranola', () => {
-  for (const [date, day] of Object.entries(plan.days)) {
-    const r = recipeById(day.ontbijt.recipe), office = ['2026-11-10', '2026-11-12'].includes(date);
-    ok(office ? r.lunchbox : !r.ingredients.some(([id]) => id === 'brood'), `${date}: ${r.id}`);
-  }
-  for (const date of ['2026-11-09', '2026-11-11', '2026-11-13']) eq(plan.days[date].ontbijt.recipe, 'granola-choco');
-});
-
-test('kantoordag: 3 boterhammen mee als ontbijt, dag dicht bij het doel', () => {
-  const ids = ['2026-11-10', '2026-11-12'].map((date) => {
-    const e = plan.days[date].ontbijt;
-    const r = recipeById(e.recipe);
-    ok(r.lunchbox, `${date}: ${r.id}`);
-    eq(scaledIngredients(r, e.factor).find((i) => i.id === 'brood').amount, 3);
-    const d = dayTotals(plan, date, { office: 'wrap' }).planned;
-    const goal = t.kcal - (freeCount(plan) * (FREE_KCAL - t.kcal * 0.33)) / 7; // min. wat gespaard wordt voor vrije maaltijden
-    ok(Math.abs(d.kcal - goal) <= 250, `${date}: ${d.kcal} vs ${Math.round(goal)}`);
-    return r.id;
-  });
-  ok(ids[0] !== ids[1], 'afwisselen');
-  // bestaand plan: enkel het ontbijt op kantoordagen verandert
-  const old = structuredClone(plan);
-  delete old.lunchbox;
-  old.days['2026-11-10'].ontbijt = { recipe: 'proteine-havermout', factor: 1.2 };
-  const p = officeBreakfasts(old, settings);
-  ok(recipeById(p.days['2026-11-10'].ontbijt.recipe).lunchbox, 'niet aangepast');
-  eq(JSON.stringify(p.days['2026-11-10'].avond), JSON.stringify(old.days['2026-11-10'].avond));
-});
-
-test('boodschappen: kort en betaalbaar', () => {
-  for (const seed of [0, 1, 2, 3]) {
-    const p = generateWeek('2026-11-30', settings, t, { seed, trainingDates: ['2026-11-30', '2026-12-02', '2026-12-04'] });
-    const items = shoppingList(p).groups.flatMap((g) => g.items);
-    const cost = compareStores(items).find((r) => r.store === 'delhaize').total;
-    ok(items.length <= 32, `${items.length} producten`);
-    ok(cost <= 125, `€ ${cost}`);
-  }
-});
-
-test('vrije maaltijden: verplaatsen, portie terug in de batch, gegeten telt het ingevulde', () => {
-  eq(freeCount(plan), 2);
-  const b = plan.batches.find((x) => x.slots.some((sl) => sl.date === '2026-11-09' && sl.slot === 'avond'));
-  const p1 = setFree(plan, '2026-11-09', 'avond', true, settings);
-  ok(p1.days['2026-11-09'].avond.free, 'maandagavond vrij');
-  eq(p1.batches.find((x) => x.id === b.id)?.slots.length ?? 0, b.slots.length - 1);
-  const p2 = setFree(p1, '2026-11-09', 'avond', false, settings);
-  eq(p2.days['2026-11-09'].avond, plan.days['2026-11-09'].avond);
-  eq(p2.batches.find((x) => x.id === b.id).slots.length, b.slots.length);
-  const p3 = setFree(plan, '2026-11-14', 'avond', false, settings);
-  ok(recipeById(p3.days['2026-11-14'].avond.recipe), 'zaterdag terug in het menu');
-  eq(dayTotals(plan, '2026-11-14', { eaten: { avond: true } }).eaten.kcal, FREE_KCAL);
-  eq(dayTotals(plan, '2026-11-14', { eaten: { avond: true }, extras: [{ name: 'pizza', kcal: 850, slot: 'avond' }] }).eaten.kcal, 850);
-  const week = Object.keys(plan.days).reduce((s, d) => s + dayTotals(plan, d, {}).planned.kcal, 0);
-  ok(Math.abs(week - 7 * t.kcal) <= 7 * 120, `week ${week} vs ${7 * t.kcal}`);
-});
-
-test('afwisseling: niet twee keer na elkaar hetzelfde, weinig kip en skyr', () => {
-  for (const seed of [0, 1, 2, 3, 4, 5]) {
-    const p = generateWeek('2026-11-30', settings, t, { seed, trainingDates: ['2026-11-30', '2026-12-02', '2026-12-04'] });
-    const mains = Object.values(p.days).flatMap((d) => [d.middag, d.avond]).filter((e) => e?.recipe).map((e) => recipeById(e.recipe));
-    for (let i = 1; i < mains.length; i++) ok(mains[i] !== mains[i - 1], `${seed}: ${mains[i].id} twee keer na elkaar`);
-    const kip = mains.filter((r) => r.ingredients.some(([id]) => id.startsWith('kip'))).length;
-    ok(kip <= mains.length / 2, `${seed}: ${kip}/${mains.length} keer kip`);
-    const skyr = Object.values(p.days).flatMap((d) => Object.values(d)).filter((e) => e.recipe && recipeById(e.recipe).ingredients.some(([id]) => id === 'skyr')).length;
-    ok(skyr <= 7, `${seed}: ${skyr} keer skyr`);
-  }
-});
-
-test('tussendoortjes per dag instelbaar', () => {
-  const n = (snacks) => Object.values(generateWeek('2026-11-30', { ...settings, snacks }, t, { seed: 1 }).days)
-    .reduce((s, d) => s + (d.snack1 ? 1 : 0) + (d.snack2 ? 1 : 0), 0);
-  eq([n(0), n(1), n(2)], [0, 7, 14]);
-});
-
-test('seizoen: butternut en asperges enkel als ze in de winkel liggen', () => {
-  const ids = (monday) => [0, 1, 2, 3, 4, 5].flatMap((seed) => recipeIds(generateWeek(monday, { ...settings, prep: 'geen' }, t, { seed })));
-  const june = ids('2026-06-01');
-  ok(!june.includes('butternut-kip'), 'geen butternut in juni');
-  ok(!ids('2026-11-30').includes('asperges-vlaamse-wijze'), 'geen asperges in december');
-  ok(june.length > 0, 'juni heeft een menu');
-});
 
 
-test('zondagavond bij familie: geen recept, telt als schatting, niet op de boodschappenlijst', () => {
-  const p = generateWeek('2026-11-30', settings, t, { seed: 1 });
-  eq(p.days['2026-12-06'].avond, { family: true });
-  eq(freeCount(p), 2);
-  eq(dayTotals(p, '2026-12-06', { eaten: { avond: true }, family: 'broodjes' }).eaten.kcal, 700);
-  eq(swapMeal(p, '2026-12-06', 'avond', settings, t).days['2026-12-06'].avond, { family: true });
-  ok(!generateWeek('2026-11-30', { ...settings, familyDinner: false }, t, { seed: 1 }).days['2026-12-06'].avond.family, 'uit te zetten');
-  // bestaand plan: enkel zondagavond verandert
-  const old = structuredClone(p);
-  delete old.family;
-  old.days['2026-12-06'].avond = { recipe: 'kip-teriyaki', factor: 1 };
-  const m = familyDinner(old, settings);
-  eq(m.days['2026-12-06'].avond, { family: true });
-  eq(JSON.stringify(m.days['2026-12-05']), JSON.stringify(old.days['2026-12-05']));
-});
 
-test('ander menu enkel do–zo: ma–wo, meal prep zondag en eerste boodschappen blijven', () => {
-  const old = setFree(generateWeek('2026-11-30', settings, t, { seed: 1 }), '2026-12-01', 'avond', true, settings);
-  const p = generateWeek('2026-11-30', settings, t, { seed: 2, keep: old });
-  for (const [date, day] of Object.entries(old.days)) {
-    for (const [slot, e] of Object.entries(day)) if (firstPart(old, date, e) && !e.family) eq(JSON.stringify(p.days[date][slot]), JSON.stringify(e), `${date} ${slot}`);
-  }
-  const items = (trip) => trip.groups.flatMap((g) => g.items).map((i) => i.id);
-  for (const id of items(shoppingTrips(p)[0])) ok(items(shoppingTrips(old)[0]).includes(id), `${id} nieuw op de eerste lijst`);
-  ok(shoppingTrips(p)[1].pantry.every((i) => !shoppingTrips(old)[0].pantry.some((x) => x.id === i.id)), 'voorraad dubbel');
-  eq(JSON.stringify(p.batches.filter((b) => b.when === 'zondag')), JSON.stringify(old.batches.filter((b) => b.when === 'zondag')));
-  ok(p.batches.some((b) => b.when === 'woensdag'), 'nieuwe meal prep woensdag');
-  const first = new Set(Object.entries(p.days).flatMap(([d, day]) => ['middag', 'avond'].filter((sl) => day[sl]?.recipe && firstPart(p, d, day[sl])).map((sl) => day[sl].recipe)));
-  for (const b of p.batches.filter((x) => x.when === 'woensdag')) ok(!first.has(b.recipe), `${b.recipe} al in ma–wo`);
-  eq(freeCount(p), freeCount(old));
-});
+
+
+
+
+
+
+
 test('spierkaart: hoofdspier en meehelpers', () => {
   const z = muscleZones('Borst, schouders, triceps');
   eq(z.chest, 2); eq(z.delts, 1); eq(z.rearDelts, 1); eq(z.triceps, 1); eq(z.quads, undefined);
   eq(muscleZones('Rug, biceps, achterste schouders').lats, 2);
   for (const e of EXERCISES) if (e.muscles && !/^(conditie|evenwicht)/i.test(e.muscles)) ok(Object.keys(muscleZones(e.muscles)).length, `${e.code} zonder spierkaart`);
 });
-test('weekevaluatie: oordeel, eiwit, overgeslagen oefeningen, vandaag half ingegeven telt niet (tenzij afgesloten)', () => {
+test('weekevaluatie: oordeel zonder eiwit, overgeslagen oefeningen, vandaag half ingegeven telt niet (tenzij afgesloten)', () => {
   const day = (date, kcal, p, logged = true) => ({ date, logged, kcal, p, budget: 2000, burn: 2300, treats: null });
   const target = { protein: 130, proteinMin: 115 };
   const good = weekReview({ today: '2026-12-06', target, activities: [{ minutes: 90, kcal: 300, replaces: null }],
@@ -911,9 +468,8 @@ test('weekevaluatie: oordeel, eiwit, overgeslagen oefeningen, vandaag half ingeg
     trainings: [{ date: '2026-11-30', status: 'missed' }, { date: '2026-12-02', status: 'skipped' }, { date: '2026-12-07', status: 'planned' }],
     food: [day('2026-11-30', 2600, 80), day('2026-12-01', 2500, 90), day('2026-12-02', 0, 0, false)] });
   eq([bad.verdict, bad.stats.planned, bad.stats.upcoming, bad.stats.over], ['beter', 2, 1, 2]);
-  ok(bad.tips.some((t) => t.startsWith('Eiwit') && t.includes('30 g extra')), 'eiwittip met tekort');
+  ok(!bad.tips.some((t) => /eiwit/i.test(t)) && !good.wins.some((t) => /eiwit/i.test(t)), 'geen eiwittips');
   eq(weekReview({ today: '2026-12-06', target, activities: [], trainings: [], food: [] }).verdict, 'leeg');
-  ok(!/kip|skyr/i.test(proteinIdea(10) + proteinIdea(25) + proteinIdea(50)), 'geen kip of skyr als eiwittip');
 });
 
 test('metingen: vetpercentage, trend en advies', () => {
@@ -936,16 +492,6 @@ test('metingen: vetpercentage, trend en advies', () => {
   ok(r({ measured: true, change: 0.6, sign: -1 }).tips.some((x) => x.startsWith('+0,6 kg')), 'bijgekomen = aandachtspunt');
   ok(r({ measured: false, change: null }).tips.some((x) => x.startsWith('Geen meting')), 'meting vergeten');
 });
-test('houding: oefeningen bestaan, met dosis, niets aan een deur hangen of met rekstok/tafel', () => {
-  ok(DESK_TIPS.length >= 5, 'tips');
-  for (const e of POSTURE_EXERCISES) {
-    ok(e.dose && (e.code ? byCode(e.code) : e.how), `oefening ${e.code || e.name}`);
-    const ex = e.code && byCode(e.code);
-    ok(!ex || !ex.equipment.some((x) => /BAR|TABLE/.test(x)), `materiaal ${e.code}`);
-    ok(!/hang|rekstok|tafel|deurkader/i.test(`${e.how || ''} ${ex?.name || ''}`), `geen hangen: ${e.code || e.name}`);
-  }
-});
-
 test('training: boven/onder A en B, alternatieven, vast vervangen', () => {
   const gear = ['BAND', 'DOOR_ANCHOR', 'PUNCHING_BAG', 'BENCH', 'MINI_BAND', 'BACKPACK', 'BOTTLES'];
   const levels = initialLevels('BEGINNER', gear);
@@ -977,24 +523,6 @@ test('training: boven/onder A en B, alternatieven, vast vervangen', () => {
 
 import { activeComplaints, adviceFor, newComplaint, lighter, complaintName, REST_REASONS } from '../js/training/complaints.js';
 import { estimate, ESTIMATE_KINDS } from '../js/nutrition/free.js';
-test('klachten: overslaan of lichter per oefening, bekkenbodem, duur', () => {
-  const sore = newComplaint('sore', 'legs', '2026-12-17');
-  eq([sore.until, complaintName(sore)], ['2026-12-18', 'Spierpijn · benen of billen']);
-  eq(activeComplaints([sore], '2026-12-19'), []);
-  eq(activeComplaints([sore], '2026-12-18', { rest: false, gentle: true }).map((c) => c.kind), ['sore', 'pelvic']);
-  const ex = (code) => exByCode(code);
-  eq(adviceFor(ex('SQUAT'), [sore])?.effect, 'light');
-  eq(adviceFor(ex('INCLINE_PUSHUP_BENCH'), [sore]), null);
-  const strain = newComplaint('strain', 'arms', '2026-12-17');
-  eq(adviceFor(ex('BAND_ROW_SEATED'), [strain])?.effect, 'light', 'rug als hoofdspier, armen helpen');
-  ok(EXERCISES.some((e) => e.chain === 'TRICEPS' && adviceFor(e, [strain])?.effect === 'skip'), 'triceps overslaan bij verrekte arm');
-  eq(adviceFor(ex('SQUAT_JUMP'), [newComplaint('strain', 'knee', '2026-12-17')])?.effect, 'skip');
-  const pelvic = [{ kind: 'pelvic' }];
-  eq([adviceFor(ex('JUMPING_JACKS'), pelvic)?.effect, adviceFor(ex('BAG_ROUNDS'), pelvic)?.effect, adviceFor(ex('SQUAT'), pelvic)], ['skip', 'light', null]);
-  eq(adviceFor(ex('SQUAT'), [newComplaint('sick', null, '2026-12-17')])?.effect, 'skip');
-  eq([lighter({ sets: 3 }).sets, lighter({ sets: 1 }).sets], [2, 1]);
-  ok(REST_REASONS.includes('Ziek'), 'ziek = rust');
-});
 
 test('weekevaluatie en kalender: rust door klacht telt niet als gemist', () => {
   const r = weekReview({ today: '2026-12-06', target: { protein: 130, proteinMin: 115 }, activities: [], food: [],
@@ -1019,6 +547,104 @@ test('eten schatten: soort, grootte en extra', () => {
   ok(burger.kcal > 900 && burger.p >= 35 && burger.name.includes('groot'), burger.name);
   ok(Object.values(ESTIMATE_KINDS).every((k) => k.k > 0 && k.title), 'alle soorten');
   ok(['Hamburger van een kraam', 'Gourmet: vleesmix', 'Dennenappeltje', 'Glas rode wijn'].every((n) => QUICK_FOODS.some((f) => f.name.startsWith(n))), 'kerstmarkt en feestdagen in de lijst');
+});
+test('recepten: geen banaan, ananas, yoghurt of ei', () => {
+  for (const r of RECIPES) for (const [id] of r.ingredients) ok(!['banaan', 'fruit', 'skyr', 'yoghurt', 'ei'].includes(id) && !/ananas/.test(FOODS[id].n), `${r.id}: ${id}`);
+  ok(!QUICK_FOODS.some((x) => x.ok && /banaan|ananas|yoghurt|skyr/i.test(x.name)), 'goede tussendoortjes');
+});
+
+test('voorstellen: elke dag ontbijt, middag en avond; baguette of soep enkel \'s middags, niet 2 dagen na elkaar', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const p = generateWeek('2026-11-09', settings, t, { seed });
+    const dates = Object.keys(p.days);
+    let lunches = 0;
+    ok(!p.batches.length, 'geen meal prep');
+    dates.forEach((d, i) => {
+      const day = p.days[d];
+      for (const s of ['ontbijt', 'middag', 'avond']) ok(day[s]?.recipe, `${d} ${s}`);
+      ok(!recipeById(day.avond.recipe).lunch, `${d}: baguette of soep 's avonds`);
+      if (recipeById(day.middag.recipe).lunch) lunches++;
+      if (i) ok(day.middag.recipe !== p.days[dates[i - 1]].middag.recipe, `seed ${seed}: ${day.middag.recipe} twee dagen na elkaar`);
+      const kcal = dayTotals(p, d, {}).planned.kcal;
+      ok(Math.abs(kcal - t.kcal) <= 200, `${d}: ${kcal} vs ${t.kcal}`);
+    });
+    ok(lunches >= 3, `seed ${seed}: maar ${lunches}× baguette of soep`);
+    eq(p.days[dates[0]].ontbijt.recipe, 'boterhammen-chocomelk');
+  }
+  for (let i = 0; i < 10; i++) ok(!recipeById(swapMeal(plan, '2026-11-09', 'avond', settings, t).days['2026-11-09'].avond.recipe).lunch, 'ander voorstel \'s avonds');
+});
+
+test('recept aanpassen: schalen, eigen hoeveelheden en vervangen', () => {
+  const r = recipeById('steak-boontjes');
+  const f = factorFor(r, 600);
+  ok(f >= 0.7 && f <= 1.6 && Math.abs(recipeMacros(r, f).kcal - 600) < 60, `factor ${f}`);
+  const own = { ...r, exact: { biefstuk: 120 } };
+  eq(scaledIngredients(own, 1.2, 2).find((i) => i.id === 'biefstuk').amount, 240);
+  ok(recipeMacros(own, 1).kcal < recipeMacros(r, 1).kcal, 'minder vlees = minder kcal');
+  eq(swapOptions('aardappel').slice(0, 2), ['krieltjes', 'ovenfriet']);
+  ok(Math.abs(swapAmount('aardappel', 'ovenfriet', 250) * FOODS.ovenfriet.k - 250 * FOODS.aardappel.k) < 1, 'aardappel ↔ friet: zelfde kcal');
+  applySwaps({ 'steak-boontjes': { aardappel: 'ovenfriet' } });
+  ok(scaledIngredients(recipeById('steak-boontjes')).some((i) => i.id === 'ovenfriet' && i.orig === 'aardappel'), 'vervangen');
+  applySwaps({});
+  ok(recipeById('steak-boontjes').ingredients.some(([id]) => id === 'aardappel'), 'terugzetten');
+});
+
+test('zoeken: vaste dingen, gerechten van de app, portie, product per 100 g', () => {
+  for (const q of ['baguette hesp', 'baguette kaas', 'soep', 'pudding vanille', 'chocomelk', 'witte boterhammen']) ok(matchFoods(q, QUICK_FOODS).length, q);
+  ok(matchFoods('osso', recipeFoods()).length && matchFoods('witloof', recipeFoods()).length >= 2, 'gerechten van de app');
+  eq(mealAt(8), 'ontbijt'); eq(mealAt(12.5), 'middag'); eq(mealAt(19), 'avond');
+  const f = fromProduct({ product_name: 'Chips paprika', brands: ['xx:Lay\'s'], serving_quantity: 25, nutriments: { 'energy-kcal_100g': 540, proteins_100g: 6, carbohydrates_100g: 50, fat_100g: 34 } });
+  eq([f.name, f.g, portion(f, 25).kcal], ['Chips paprika (Lay\'s)', 25, 135]);
+  eq(portion(QUICK_FOODS[0], 2).kcal, QUICK_FOODS[0].k * 2);
+  const mayo = QUICK_FOODS.find((x) => x.name === 'Mayonaise');
+  eq([portion(mayo, 2, 'soeplepel').kcal, portion(mayo, 2, 'soeplepel').name], [204, 'Mayonaise · 2 soeplepels']);
+  eq(fromProduct({ product_name: 'x', nutriments: {} }), null);
+});
+
+test('gevoelige maag: tips, minder zware gerechten, 5 eetmomenten', () => {
+  const tips = stomachTips([{ name: 'Pizza salami (hele)', kcal: 1050, p: 45 }]);
+  ok(tips.length === 2 && tips[0].startsWith('Vettig'), tips[0]);
+  eq(stomachTips([{ name: 'Kom groentesoep', p: 4 }]), []);
+  const heavy = (stomach) => [1, 2, 3, 4, 5, 6, 7, 8].reduce((n, seed) => n
+    + Object.values(generateWeek('2026-11-09', { ...settings, stomach }, t, { seed }).days).filter((d) => recipeById(d.avond.recipe).heavy).length, 0);
+  ok(heavy(true) < heavy(false), `zwaar: ${heavy(true)} vs ${heavy(false)}`);
+  const p = generateWeek('2026-11-09', { ...settings, snacks: 1, stomach: true }, t, { seed: 1 });
+  ok(p.days['2026-11-09'].snack1 && p.days['2026-11-09'].snack2, '2 tussendoortjes');
+});
+
+test('snoep en frisdrank: ruimte per dag, herkennen, stapje lager', () => {
+  const week = (treat) => { const p = generateWeek('2026-11-09', { ...settings, treat }, t, { seed: 1 }); return Object.keys(p.days).reduce((s, d) => s + dayTotals(p, d, {}).planned.kcal, 0) / 7; };
+  const diff = week(0) - week(350);
+  ok(diff > 250 && diff < 450, `snoepruimte ${Math.round(diff)}`);
+  ok(recipeIds(generateWeek('2026-11-09', { ...settings, notEat: ['brood', 'chocomelk', 'kipfilet'] }, t, { seed: 1 })).length > 0, 'alles weg: toch voorstellen');
+  eq([isTreat({ name: 'Cola (33 cl)' }), isTreat({ name: 'Frangipane (per stuk)' }), isTreat({ name: 'Cola zero (33 cl)' }), isTreat({ name: 'Alpro dessert vanille (potje 125 g)', ok: true })],
+    [true, true, false, false]);
+  eq(treatKcal([{ name: 'Cola (33 cl)', kcal: 140 }, { name: 'Kom groentesoep', kcal: 120 }, { name: 'Zakje chips (40 g)', kcal: 215 }]), 355);
+  eq([treatNudge(350, '2026-12-01', '2026-12-15'), treatNudge(350, '2026-12-02', '2026-12-15'), treatNudge(150, '2026-11-01', '2026-12-15'), treatNudge(0, null, '2026-12-15')], [250, null, null, null]);
+  eq(treats([{ meal: 'tussendoor', ok: true }, { meal: 'tussendoor' }, { meal: 'tussendoor', from: 'snack1', name: 'Pudding' }, { meal: 'avond' }]), 1);
+  ok(['Glas chocomelk (25 cl, halfvol)', 'HiPRO pudding vanille (pot 200 g)', 'Boterham met hesp'].every((n) => QUICK_FOODS.find((x) => x.name === n)?.ok), 'goede tussendoortjes');
+  for (const name of ['Appel', 'Hardgekookt ei', 'Handje noten']) ok(isGoodSnack({ name }), name);
+  for (const name of ['Fruitgum', 'Appeltaart', 'Melkchocolade', 'Chips paprika']) ok(!isGoodSnack({ name }), name);
+});
+
+test('klachten: overslaan of lichter per oefening, duur', () => {
+  const sore = newComplaint('sore', 'legs', '2026-12-17');
+  eq([sore.until, complaintName(sore)], ['2026-12-18', 'Spierpijn · benen of billen']);
+  eq(activeComplaints([sore], '2026-12-19'), []);
+  eq(activeComplaints([sore], '2026-12-18').map((c) => c.kind), ['sore']);
+  const ex = (code) => exByCode(code);
+  eq(adviceFor(ex('SQUAT'), [sore])?.effect, 'light');
+  eq(adviceFor(ex('SQUAT_JUMP'), [newComplaint('strain', 'knee', '2026-12-17')])?.effect, 'skip');
+  eq(adviceFor(ex('SQUAT'), [newComplaint('sick', null, '2026-12-17')])?.effect, 'skip');
+  eq([lighter({ sets: 3 }).sets, lighter({ sets: 1 }).sets], [2, 1]);
+  ok(REST_REASONS.includes('Ziek'), 'ziek = rust');
+});
+
+test('later beginnen: geen sportdagen vóór de startdatum', () => {
+  const p = asSport(createPlan('2027-01-06', [0, 3]), 'SWIM', '2027-01-06');
+  ok(p.days.length && p.days.every((d) => d.date >= '2027-01-06' && d.type === 'SPORT'), p.days[0]?.date);
+  const r = replanFrom(p, '2027-01-06', [1, 4]);
+  ok(r.days.every((d) => d.date >= '2027-01-06'), 'herplannen: niets vóór de start');
 });
 const failed = results.filter((r) => r.startsWith('FAIL')).length;
 document.getElementById('out').textContent =

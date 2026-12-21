@@ -39,6 +39,8 @@ export const FOODS = {
   kabeljauw:       { n: 'kabeljauwfilet', k: 80, p: 18, c: 0, f: 0.7, unit: 'g', cat: 'vlees', pc: ['filet', 'filets', 150] },
   hambeleg:        { n: 'magere ham (beleg)', k: 110, p: 19, c: 1, f: 3.5, unit: 'g', cat: 'vlees' },
   kipbeleg:        { n: 'kipfilet (beleg)', k: 105, p: 20, c: 1.5, f: 2, unit: 'g', cat: 'vlees' },
+  kalfsschenkel:   { n: 'kalfsschenkel (osso buco, met been)', k: 110, p: 18, c: 0, f: 4, unit: 'g', cat: 'vlees',
+    tip: 'Schijven kalfsschenkel bij de slager of in de koeling (± 300 g per schijf met been = 1 portie).' },
 
   // ---------- zuivel & eieren ----------
   ei:              { n: 'ei', k: 143, p: 12.6, c: 0.7, f: 9.5, unit: 'stuk', pieceG: 60, cat: 'zuivel' },
@@ -51,11 +53,15 @@ export const FOODS = {
   boter:           { n: 'boter', k: 740, p: 0.7, c: 0.6, f: 82, unit: 'g', cat: 'zuivel' },
   chocomelk:       { n: 'chocomelk (halfvol)', k: 65, p: 3.5, c: 10, f: 1.5, unit: 'ml', cat: 'zuivel',
     tip: 'Kant-en-klare halfvolle chocomelk uit de koeling of in brik (bv. Cécémel of huismerk). Geen donkere chocolade of warme chocolademelk met room. Zelf maken mag ook: 300 ml halfvolle melk + 2 volle koffielepels cacaopoeder zoals Nesquik.' },
-  pudding:         { n: 'proteïnepudding (pot 200 g)', k: 75, p: 10, c: 6.5, f: 1.3, unit: 'stuk', pieceG: 200, cat: 'zuivel',
-    tip: 'Bv. Danone HiPRO of Ehrmann High Protein pudding (± 20 g eiwit per pot), in de koeling bij de yoghurt.' },
+  pudding:         { n: 'HiPRO pudding vanille (pot 200 g)', k: 75, p: 10, c: 6.5, f: 1.3, unit: 'stuk', pieceG: 200, cat: 'zuivel',
+    tip: 'Danone HiPRO pudding vanille (of Ehrmann High Protein): ± 20 g eiwit per pot, in de koeling bij de desserts.' },
+  alprovanille:    { n: 'Alpro dessert vanille (potje 125 g)', k: 84, p: 3, c: 13, f: 2.2, unit: 'stuk', pieceG: 125, cat: 'zuivel' },
+  kaas:            { n: 'jonge kaas (Gouda, sneden of geraspt)', k: 356, p: 25, c: 0, f: 28, unit: 'g', cat: 'zuivel' },
 
   // ---------- brood & ontbijt ----------
   brood:           { n: 'wit brood', k: 265, p: 8.5, c: 49, f: 3.2, unit: 'stuk', pieceG: 35, piece: 'snede', pieces: 'sneden', cat: 'brood', pantry: true },
+  baguette:        { n: 'kleine baguette (± 100 g)', k: 270, p: 9, c: 54, f: 1.5, unit: 'stuk', pieceG: 100, half: true, cat: 'brood',
+    tip: 'Een klein stokbroodje of een half stokbrood van de bakker of de supermarkt (± 100 g).' },
   havermout:       { n: 'havermout', k: 370, p: 13, c: 59, f: 7, unit: 'g', cat: 'brood' },
   chocogranola:    { n: 'granola met chocolade', k: 465, p: 8.5, c: 63, f: 18, unit: 'g', cat: 'brood' },
   granola:         { n: 'granola (weinig suiker)', k: 450, p: 9, c: 60, f: 18, unit: 'g', cat: 'brood',
@@ -90,6 +96,9 @@ export const FOODS = {
   honing:          { n: 'honing', k: 304, p: 0.3, c: 82, f: 0, unit: 'g', cat: 'conserven', pantry: true },
   pindakaas:       { n: 'pindakaas (100% pinda)', k: 600, p: 25, c: 16, f: 50, unit: 'g', cat: 'conserven' },
   maizena:         { n: 'maizena', k: 380, p: 0.3, c: 91, f: 0.1, unit: 'g', cat: 'kruiden', pantry: true },
+  bloem:           { n: 'bloem', k: 350, p: 10, c: 72, f: 1, unit: 'g', cat: 'kruiden', pantry: true },
+  soep:            { n: 'groentesoep', k: 40, p: 1.5, c: 5, f: 1.5, unit: 'ml', cat: 'conserven',
+    tip: 'Zelfgemaakt of uit de koeling of brik. Soep met room of balletjes telt zwaarder (± 70–100 kcal per kom extra).' },
 
   // ---------- groenten & fruit ----------
   broccoli:        { n: 'broccoli', k: 34, p: 2.8, c: 4, f: 0.4, unit: 'g', cat: 'groenten', pc: ['roosje', 'roosjes', 15] },
@@ -119,6 +128,8 @@ export const FOODS = {
   // ---------- diepvries ----------
   spinazie:        { n: 'spinazie (diepvries)', k: 23, p: 2.9, c: 1.4, f: 0.4, unit: 'g', cat: 'diepvries' },
   erwten:          { n: 'erwtjes (diepvries)', k: 81, p: 5.4, c: 10, f: 0.4, unit: 'g', cat: 'diepvries' },
+  ovenfriet:       { n: 'ovenfrietjes (diepvries)', k: 160, p: 2.5, c: 24, f: 5.5, unit: 'g', cat: 'diepvries',
+    tip: 'Ovenfrietjes of airfryerfrietjes (bv. Aviko of McCain): veel lichter dan frietjes uit de frituur.' },
   boontjes:        { n: 'prinsessenboontjes (diepvries)', k: 31, p: 1.8, c: 4.7, f: 0.1, unit: 'g', cat: 'diepvries' },
   bessen:          { n: 'blauwe bessen (diepvries)', k: 57, p: 0.7, c: 14, f: 0.3, unit: 'g', cat: 'diepvries' },
 
@@ -143,23 +154,14 @@ export const FOODS = {
 // Vervangen in een recept (receptpagina): ingrediënten die elkaars rol kunnen overnemen. kcal: zelfde kcal i.p.v.
 // zelfde gewicht (rijst ↔ aardappelen). best: de beste voorstellen per ingrediënt (eerst getoond).
 export const SWAPS = [
-  { ids: ['kipfilet', 'kippendij', 'varkensreepjes', 'varkenshaas', 'biefstuk', 'kalfsvlees', 'kalkoenrollade', 'scampi', 'kabeljauw'] },
-  { ids: ['kipgehakt', 'rundgehakt'] },
-  { ids: ['hambeleg', 'kipbeleg'] },
-  { ids: ['pasta', 'pastawit', 'rijst', 'mie', 'rijstnoedels', 'risottorijst', 'gnocchi', 'aardappel', 'krieltjes'], kcal: true },
-  { ids: ['broccoli', 'boontjes', 'bloemkool', 'courgette', 'paprika', 'wortel', 'champignons', 'paksoi', 'erwten', 'spinazie',
-    'tauge', 'komkommer', 'mais', 'butternut', 'witteasperges', 'witloof', 'sla', 'appel', 'aardbeien'] },
-  { ids: ['fruit', 'banaan', 'appel', 'mandarijn', 'aardbeien', 'bessen'] },
-  { ids: ['skyr', 'yoghurt'] },
-  { ids: ['kookroom', 'kokosmelk', 'melk'] },
-  { ids: ['noten', 'cashew', 'pindakaas', 'sesam'] },
-  { ids: ['rijstwafel', 'brood'], kcal: true },
+  { ids: ['kipfilet', 'kippendij', 'biefstuk', 'kalfsvlees', 'kalkoenrollade', 'kabeljauw'] },
+  { ids: ['hambeleg', 'kipbeleg', 'kaas'] },
+  { ids: ['aardappel', 'krieltjes', 'ovenfriet'], kcal: true },
+  { ids: ['broccoli', 'bloemkool', 'boontjes', 'erwten', 'wortel', 'witloof', 'sla'] },
+  { ids: ['brood', 'baguette'], kcal: true },
 ];
 export const SWAP_BEST = {
-  pasta: ['pastawit'], pastawit: ['pasta'], rijst: ['mie', 'pasta'], mie: ['rijstnoedels', 'rijst'], aardappel: ['krieltjes', 'rijst'],
-  krieltjes: ['aardappel', 'rijst'], komkommer: ['paprika', 'wortel', 'appel'], wortel: ['paprika', 'courgette', 'boontjes'],
-  courgette: ['paprika', 'broccoli', 'champignons'], champignons: ['courgette', 'paprika', 'boontjes'], broccoli: ['boontjes', 'bloemkool', 'paksoi'],
-  bloemkool: ['broccoli', 'boontjes', 'courgette'], spinazie: ['paksoi', 'boontjes', 'broccoli'], erwten: ['boontjes', 'mais', 'broccoli'],
-  paprika: ['wortel', 'courgette', 'komkommer'], paksoi: ['spinazie', 'broccoli', 'courgette'], kipfilet: ['kippendij', 'varkensreepjes', 'scampi'],
-  scampi: ['kipfilet', 'kabeljauw'], kabeljauw: ['scampi', 'kipfilet'], cashew: ['noten'], kookroom: ['melk'],
+  aardappel: ['krieltjes', 'ovenfriet'], krieltjes: ['aardappel', 'ovenfriet'], ovenfriet: ['aardappel', 'krieltjes'],
+  broccoli: ['bloemkool', 'boontjes'], bloemkool: ['broccoli', 'boontjes'], erwten: ['wortel', 'boontjes'], wortel: ['erwten', 'boontjes'],
+  kipfilet: ['kippendij', 'kalkoenrollade'], kabeljauw: ['kipfilet'],
 };

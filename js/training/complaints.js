@@ -24,12 +24,10 @@ export const AREAS = {
 };
 
 const IMPACT = ['SQUAT_JUMP', 'SPLIT_SQUAT_JUMP', 'BURPEE', 'JUMPING_JACKS', 'TRAMPOLINE'];
-const BAG = /^BAG_/;
 
-/** Nog geldende klachten op `date` (+ bekkenbodem als pelvic = { rest, gentle }). */
-export function activeComplaints(list = [], date, pelvic = null) {
-  return [...list.filter((c) => c.date <= date && date <= c.until),
-    ...(pelvic?.rest || pelvic?.gentle ? [{ kind: 'pelvic' }] : [])];
+/** Nog geldende klachten op `date`. */
+export function activeComplaints(list = [], date) {
+  return list.filter((c) => c.date <= date && date <= c.until);
 }
 
 /** Nieuwe klacht: { id, kind, area?, date, until }. */
@@ -37,23 +35,18 @@ export const newComplaint = (kind, area, date) =>
   ({ id: `${date}-${kind}-${area || ''}`, kind, ...(area ? { area } : {}), date, until: addDays(date, COMPLAINTS[kind].days - 1) });
 
 /** Korte naam: "Spierpijn · benen of billen". */
-export const complaintName = (c) => (c.kind === 'pelvic' ? 'Bekkenbodem'
-  : `${COMPLAINTS[c.kind].title}${c.area ? ` · ${AREAS[c.area].title.toLowerCase()}` : ''}`);
+export const complaintName = (c) => `${COMPLAINTS[c.kind].title}${c.area ? ` · ${AREAS[c.area].title.toLowerCase()}` : ''}`;
 
 /**
  * Wat te doen met een oefening gezien de klachten: null | { effect: 'skip' | 'light', why }.
  * Verrekt: hoofdspier op die plek → overslaan, meehelpend → lichter. Spierpijn: hoofdspier → lichter.
- * Bekkenbodem: springen overslaan, bokszak en buikspieren lichter (doorademen, niet persen).
  */
 export function adviceFor(ex, complaints) {
   const zones = muscleZones(ex.muscles);
   const out = [];
   for (const c of complaints) {
     if (c.kind === 'sick') out.push({ effect: 'skip', why: 'Ziek: vandaag rust' });
-    else if (c.kind === 'pelvic') {
-      if (IMPACT.includes(ex.code)) out.push({ effect: 'skip', why: 'Bekkenbodem: niet springen' });
-      else if (BAG.test(ex.code) || zones.abs === 2) out.push({ effect: 'light', why: 'Bekkenbodem: rustig, adem door en pers niet' });
-    } else {
+    else {
       const area = AREAS[c.area];
       const hit = Math.max(0, ...area.zones.map((z) => zones[z] || 0));
       const name = complaintName(c);

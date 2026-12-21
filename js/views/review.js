@@ -24,7 +24,7 @@ export function renderReview(rerender, mondayParam) {
   const food = dates.map(fs.intake);
   // gewicht: pas na de weegdag van die week (een week die nog loopt kan nog gemeten worden)
   const wt = addDays(monday, ms.weighDay()) <= now ? { ...ms.weekWeight(monday), sign: goalSign(store.get().profile) } : null;
-  const r = weekReview({ today: now, trainings, activities: dates.flatMap(ts.activitiesOn), food, target: fs.currentTargets(), weight: wt });
+  const r = weekReview({ today: now, trainings, activities: dates.flatMap(ts.activitiesOn), food, weight: wt });
   const st = r.stats;
   const list = (items, ic, cls) => h('div', { class: 'card' }, items.map((t) => h('div', { class: 'review-item' }, icon(ic, cls), h('span', {}, t))));
 
@@ -35,11 +35,9 @@ export function renderReview(rerender, mondayParam) {
       h('h2', {}, r.title), h('p', { class: 'small muted' }, r.sub)),
     h('div', { class: 'stats-row' },
       tile(`${st.done}/${st.planned}`, st.upcoming ? `trainingen (+${st.upcoming})` : 'trainingen'),
-      tile(st.logged ? `${st.proteinDays}/${st.logged}` : '–', 'dagen eiwit ok'),
       tile(st.logged ? `${st.onTarget}/${st.logged}` : '–', 'dagen kcal ok')),
     h('div', { class: 'stats-row' },
       tile(st.logged ? nl(st.kcal) : '–', `gem. kcal${st.logged ? ` (doel ${nl(st.budget)})` : ''}`),
-      tile(st.logged ? `${st.p} g` : '–', 'gem. eiwit'),
       tile(st.fatGrams != null ? `± ${nl(Math.max(0, st.fatGrams))} g` : '–', 'vet verloren')));
 
   if (r.wins.length) page.append(h('h2', { class: 'section' }, 'Wat goed ging'), list(r.wins, 'check', 'accent'));
@@ -52,9 +50,9 @@ export function renderReview(rerender, mondayParam) {
       const cls = !f.logged ? 'muted' : f.kcal > f.budget * OVER ? 'warn' : f.kcal < f.budget * UNDER ? 'muted' : '';
       const tr = tOn.has(d) ? (ts.isDone(tOn.get(d)) ? ' · training' : tOn.get(d) === 'planned' ? '' : ' · training gemist') : '';
       return fact(`${dayShort(dayIndex(d))} ${shortDate(d)}${tr}`,
-        h('span', { class: cls }, f.logged ? `${nl(f.kcal)} kcal · ${f.p} g eiwit` : 'niets ingegeven'));
+        h('span', { class: cls }, f.logged ? `${nl(f.kcal)} kcal` : 'niets ingegeven'));
     })));
   }
-  page.append(h('p', { class: 'hint' }, `Kcal en eiwit zijn schattingen, zeker bij zelf opgezochte maaltijden. Daarom telt een dag tot ${Math.round((OVER - 1) * 100)} % boven je doel nog als "ok". Kijk vooral naar de trend over meerdere weken en naar je gewicht.`));
+  page.append(h('p', { class: 'hint' }, `Kcal zijn schattingen, zeker bij zelf opgezochte maaltijden. Daarom telt een dag tot ${Math.round((OVER - 1) * 100)} % boven je doel nog als "ok". Kijk vooral naar de trend over meerdere weken en naar je gewicht.`));
   return page;
 }
