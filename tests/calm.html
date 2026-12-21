@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>Rusttest</title>
+<pre id="out">bezig…</pre>
+<iframe id="f" style="width:393px;height:800px" src="../index.html?demo=1#/rust/zucht"></iframe>
+<script>
+// BUDGET=120000 bash run-tests.sh calm → dubbele zucht (1 min) afspelen met pauze, controleert fasen en einde.
+const out = document.getElementById('out');
+const f = document.getElementById('f');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+f.onload = async () => {
+  const doc = f.contentDocument;
+  const btn = (t) => [...doc.querySelectorAll('button')].find((b) => b.textContent.trim() === t);
+  const seen = new Set();
+  try {
+    await sleep(100);
+    doc.querySelector('.quick button').click();   // 1 min
+    btn('START').click();
+    for (let i = 0; i < 400 && !doc.body.innerText.includes('Mooi zo'); i++) {
+      await sleep(250);
+      seen.add(doc.querySelector('.orb-text')?.textContent);
+      if (i === 20) { btn('Pauze').click(); await sleep(3000); btn('Verder').click(); }
+    }
+    const done = doc.body.innerText.includes('Mooi zo') && doc.body.innerText.includes('1 min');
+    out.textContent = (done && seen.size >= 4 ? 'CALM OK' : 'CALM MISLUKT') + ` · fasen: ${[...seen].join(' | ')}\n` + doc.body.innerText.slice(0, 200);
+    // bureauroutine stap per stap: start, volgende, vorige, video, klaar
+    f.contentWindow.location.hash = '#/rust/nek'; await sleep(300);
+    const sub = () => doc.querySelector('.wo-title .small')?.textContent;
+    btn('START').click(); await sleep(100);
+    const first = sub(), video = !!doc.querySelector('a[href*="youtube"]'), clean = !/\bnull\b/.test(doc.body.innerText) && !doc.querySelector('.timed');
+    btn('VOLGENDE').click(); await sleep(50);
+    const holdClock = !!doc.querySelector('.timed'); // 2: nek zijwaarts = aanhouden → klok
+    btn('Vorige oefening').click(); await sleep(50);
+    const backOk = sub() === first;
+    for (let i = 0; i < 4; i++) { (btn('VOLGENDE') || btn('KLAAR')).click(); await sleep(50); }
+    const desk = first === 'Oefening 1 van 4' && video && clean && holdClock && backOk && doc.body.innerText.includes('Mooi zo');
+    out.textContent += `\n${desk ? 'BUREAU OK' : 'BUREAU MISLUKT'} · ${first} · video ${video} · terug ${backOk} · geen null/klok ${clean} · klok bij aanhouden ${holdClock}`;
+  } catch (e) { out.textContent = 'CALM MISLUKT: ' + e.message; }
+};
+</script>

@@ -1,0 +1,127 @@
+<!doctype html><meta charset="utf-8"><title>Eten ingeven</title>
+<pre id="out">bezig…</pre>
+<iframe id="f" style="width:393px;height:800px" src="../index.html?demo=free"></iframe>
+<script>
+// Doorloopt alle invoerwegen voor eten (vrije modus) en controleert dat nergens "[object …]" als naam verschijnt.
+// bash run-tests.sh food
+const out = document.getElementById('out');
+const f = document.getElementById('f');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const BAD = /\[object [A-Za-z]+\]/;
+f.onload = async () => {
+  const w = f.contentWindow, doc = f.contentDocument, res = [];
+  const sheet = () => [...doc.querySelectorAll('.sheet-wrap')].pop();
+  const btn = (t, root = doc) => [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === t);
+  const click = async (t, root) => { const b = btn(t, root); if (!b) throw new Error(`Knop "${t}" niet gevonden`); b.click(); await sleep(350); };
+  const type = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input')); };
+  const names = () => [...doc.querySelectorAll('#main .meal.done .meal-name')].map((x) => x.textContent);
+  const check = (label, cond, extra = '') => res.push(`${cond ? 'OK  ' : 'FOUT'} ${label}${extra ? ` (${extra})` : ''}`);
+  const open = async () => { await click('Eten toevoegen'); return sheet(); };
+  // online zoeken zonder internet: vaste testproducten
+  w.fetch = async () => ({ ok: true, json: async () => ({ hits: [{ product_name: 'Testchoco', brands: ['Merk'], nutriments: { 'energy-kcal_100g': 500, proteins_100g: 6, carbohydrates_100g: 60, fat_100g: 25 }, serving_quantity: 20 }] }) });
+  try {
+    await sleep(300);
+    // 1. uit de lijst
+    let s = await open();
+    s.querySelector('.food-results .option').click(); await sleep(100);
+    await click('Toevoegen', s);
+    check('lijst', !names().some((n) => BAD.test(n)), names().at(-1));
+    // 1b. per stuk (wraps): hele stuks, kcal schalen mee
+    s = await open();
+    type(s.querySelector('input[type=search]'), 'tortillawrap');
+    s.querySelector('.food-results .option').click(); await sleep(100);
+    await click('+', s);
+    const lbl = s.querySelector('.stepper b').textContent;
+    await click('Toevoegen', s);
+    check('wraps per stuk', lbl === '2 wraps' && names().includes('Tortillawrap large (zonder vulling) × 2'), lbl);
+    // 2. zelf invullen na zoeken: "Wat" = zoekterm
+    s = await open();
+    type(s.querySelector('input[type=search]'), 'broodje smos');
+    await click('Zelf invullen', s);
+    let wat = s.querySelector('input[type=text]');
+    check('zelf invullen: "Wat" = zoekterm', wat.value === 'broodje smos', wat.value);
+    type(s.querySelectorAll('input[inputmode=decimal]')[0], '450');
+    await click('Toevoegen', s);
+    check('zelf invullen: bewaard', names().includes('broodje smos'));
+    // 3. online zoeken (gemockt) → product en "Zelf invullen" vanuit de resultaten
+    s = await open();
+    type(s.querySelector('input[type=search]'), 'choco');
+    await click('Online zoeken', s);
+    await click('Zelf invullen', s);
+    wat = s.querySelector('input[type=text]');
+    check('online → zelf invullen: "Wat" = zoekterm', wat.value === 'choco', wat.value);
+    await click('Terug', s);
+    await click('Online zoeken', s);
+    s.querySelector('.options .option').click(); await sleep(100);
+    await click('Toevoegen', s);
+    check('online product', names().some((n) => n.startsWith('Testchoco')), names().at(-1));
+    // 4. aanpassen: "Wat" = huidige naam
+    const rows = doc.querySelectorAll('#main .meal.done .meal-body');
+    rows[rows.length - 1].click(); await sleep(350);
+    s = sheet();
+    wat = s.querySelector('input[type=text]');
+    check('aanpassen: "Wat" = naam', wat.value === names().at(-1), wat.value);
+    type(wat, 'Testchoco aangepast');
+    await click('Bewaren', s);
+    check('aanpassen: bewaard', names().includes('Testchoco aangepast'));
+    // 5. hypothese H1: zoekveld bevat (bv. via iOS-autofill) letterlijk "[object HTMLInputElement]"
+    s = await open();
+    type(s.querySelector('input[type=search]'), '[object HTMLInputElement]');
+    await click('Zelf invullen', s);
+    wat = s.querySelector('input[type=text]');
+    type(s.querySelectorAll('input[inputmode=decimal]')[0], '100');
+    await click('Toevoegen', s);
+    const err = s.querySelector('.error')?.textContent || '';
+    check('H1: "[object …]" als naam wordt geweigerd', !names().some((n) => BAD.test(n)), err || 'werd bewaard');
+    check('nergens "[object" op Vandaag', !BAD.test(doc.getElementById('main').innerText));
+    // 6. snel toevoegen, dag afsluiten en weer openen
+    sheet().querySelector('[aria-label=Sluiten]').click(); await sleep(350);
+    await click('Banaan', doc.getElementById('main'));
+    check('snel toevoegen', names().includes('Banaan'), names().at(-1));
+    // 4b. voorstel hoofdmaaltijd afvinken: grootte kiezen
+    let big = null;
+    for (let i = 0; i < 6 && !big; i++) {
+      const c = doc.querySelector('#main button.check[aria-label="Gegeten"]:not(.on)');
+      if (!c) break;
+      c.click(); await sleep(350);
+      if (btn('Groter', sheet())) { await click('Groter', sheet()); await click('Gegeten', sheet()); big = names().find((n) => n.includes(' · groter')); }
+    }
+    check('voorstel: groter bord', !!big, big || 'geen hoofdmaaltijd gevonden');
+    await click('Dag volledig ingegeven');
+    check('dag afgesloten', doc.getElementById('main').innerText.includes('Dag afgesloten') && !btn('Dag volledig ingegeven'));
+    await click('Dag weer openen');
+    check('dag weer open', !!btn('Dag volledig ingegeven'));
+    // 7. mijn producten: aanpassen en verwijderen
+    w.location.hash = '#/producten'; await sleep(350);
+    doc.querySelector('#main .meal-body').click(); await sleep(350);
+    s = sheet();
+    type(s.querySelector('input[type=text]'), 'Banaan groot');
+    type(s.querySelectorAll('input[inputmode=decimal]')[0], '130');
+    await click('Bewaren', s);
+    const prod = () => [...doc.querySelectorAll('#main .meal-name')].map((x) => x.textContent);
+    check('product aangepast', prod()[0] === 'Banaan groot' && doc.querySelector('#main .meal-meta').textContent.startsWith('130 kcal'), prod()[0]);
+    w.confirm = () => true;
+    doc.querySelector('#main .meal .icon-btn').click(); await sleep(350);
+    check('product verwijderd', !prod().includes('Banaan groot'), prod().join(', '));
+    // 8. recept: eigen hoeveelheid (hele pak gehakt voor 2 porties) en vervangen
+    w.location.hash = '#/recept/pasta-bolognese?n=2'; await sleep(350);
+    const kcal = () => doc.querySelector('#main .tile-value').textContent;
+    const ings = () => [...doc.querySelectorAll('#main .ingredients li')].map((x) => x.textContent);
+    const k0 = kcal();
+    doc.querySelector('#main .ing-btn').click(); await sleep(350);
+    type(sheet().querySelector('input'), '235');
+    await click('Bewaren', sheet());
+    check('recept: eigen gewicht', ings()[0].startsWith('235 g') && ings()[0].includes('zelf ingegeven') && kcal() !== k0, `${ings()[0]} · ${k0} → ${kcal()}`);
+    doc.querySelectorAll('#main .ing-btn')[1].click(); await sleep(350);
+    const pick = async (t) => { [...sheet().querySelectorAll('button.option')].find((b) => b.querySelector('b').textContent === t).click(); await sleep(350); };
+    await pick('gewone pasta (droog)');
+    check('recept: pasta vervangen', ings()[1].includes('gewone pasta') && ings()[1].includes('i.p.v.'), ings()[1]);
+    await click('Hoeveelheden van het recept terugzetten');
+    doc.querySelectorAll('#main .ing-btn')[1].click(); await sleep(350);
+    await pick('volkoren pasta (droog)');
+    check('recept: terug zoals het was', !ings()[0].includes('zelf') && ings()[1].includes('volkoren'), ings().slice(0, 2).join(' | '));
+  } catch (e) { res.push('FOUT ' + e.message); }
+  const fails = res.filter((r) => r.startsWith('FOUT')).length;
+  out.textContent = `${fails ? `ETEN: ${fails} FOUT` : 'ETEN OK'}\n${res.join('\n')}`;
+};
+</script>
