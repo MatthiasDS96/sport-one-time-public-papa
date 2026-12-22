@@ -2,6 +2,7 @@
 # Start een lokale server (jwebserver uit de JDK) en draait de tests in headless Chrome/Edge.
 # bash run-tests.sh          → unit tests
 # BUDGET=60000 bash run-tests.sh flow → klikt een volledige training door
+# BUDGET=25000 bash run-tests.sh state → dagwissel, scherm aanhouden, geschiedenis, klok (nagemaakte datum)
 cd "$(dirname "$0")"
 PORT=${PORT:-8133}
 JW="/c/Program Files/Java/jdk-21.0.12/bin/jwebserver.exe"

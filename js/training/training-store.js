@@ -14,7 +14,7 @@
 import * as store from '../store.js';
 import { initialLevels, byCode, hasEquipment } from './catalog.js';
 import {
-  createPlan, replanFrom, keepSwaps, continueFrom, asSport, swapUpperLower, planEnd, LAYOUT, resolve, SWAP, plannedMainSets, doneMainSets, cardioBurn, evaluate, applySuggestion, workoutName, activityKcal,
+  createPlan, replanFrom, keepSwaps, keepMoves, continueFrom, asSport, swapUpperLower, planEnd, LAYOUT, resolve, SWAP, plannedMainSets, doneMainSets, cardioBurn, evaluate, applySuggestion, workoutName, activityKcal,
 } from './library.js';
 import { today, addDays, mondayOf, holiday } from '../dates.js';
 import { activeComplaints, adviceFor, lighter, newComplaint, REST_REASONS, EXCUSED } from './complaints.js';
@@ -35,6 +35,14 @@ export const DEFAULT_TRAINING = {
 const sportPlan = (t, plan) => asSport(plan, t.sport, today());
 /** Eerste mogelijke trainingsdag: vandaag, of later als je pas later begint (startOn). */
 const firstDay = (t) => (t.startOn > today() ? t.startOn : today());
+
+/** Nieuw plan met de voorbije dagen van het vorige erbij (kalender, reeks), ook vandaag als die training al gedaan is. */
+function withPast(t, plan) {
+  const past = (t.plan?.days || []).filter((d) => d.date < today()
+    || (d.date === today() && (t.sessions?.[d.date] || t.activities?.some((a) => a.replaces === d.date))));
+  const dates = new Set(past.map((d) => d.date));
+  return { ...plan, days: [...past, ...plan.days.filter((d) => !dates.has(d.date))] };
+}
 
 const DAYS_FOR_COUNT = { 1: [2], 2: [1, 4], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] };
 
@@ -71,7 +79,7 @@ export function ensureTraining() {
       store.update((st) => {
         const tr = st.training;
         if (!tr.cardio) { tr.cardio = DEFAULT_TRAINING.cardio; tr.equipment = [...new Set([...tr.equipment, ...CARDIO_GEAR])]; } // van vóór de cardio
-        tr.plan = sportPlan(tr, continueFrom(replanFrom(tr.plan, todayIso, tr.days, tr.cardio), tr.sessions, todayIso, tr.days.length));
+        tr.plan = sportPlan(tr, continueFrom(keepMoves(replanFrom(tr.plan, todayIso, tr.days, tr.cardio), tr.plan, todayIso), tr.sessions, todayIso, tr.days.length));
       });
     }
     return store.get().training;
@@ -86,7 +94,7 @@ export function ensureTraining() {
     base.levels = initialLevels(base.level, base.equipment, base.levels || {});
     base.cardio ??= DEFAULT_TRAINING.cardio;
     const cycle = base.plan ? (base.plan.cycle || 1) + 1 : 1;
-    base.plan = sportPlan(base, { ...createPlan(firstDay(base), base.days, base.cardio, cycle > 1 ? 5 : 1), cycle });
+    base.plan = withPast(base, sportPlan(base, { ...createPlan(firstDay(base), base.days, base.cardio, cycle > 1 ? 5 : 1), cycle }));
     st.training = base;
   });
   return store.get().training;
@@ -121,7 +129,7 @@ export function updateTrainingSettings({ days, level, equipment, cardio, sport }
     if (sportChanged) t.sport = sport;
     if (daysChanged || cardio || sportChanged) {
       const plan = replanFrom(t.plan, firstDay(t), t.days, t.cardio);
-      t.plan = sportPlan(t, daysChanged || sportChanged ? plan : keepSwaps(plan, t.plan, today()));
+      t.plan = sportPlan(t, daysChanged || sportChanged ? plan : keepSwaps(keepMoves(plan, t.plan, today()), t.plan, today()));
     }
   });
 }
@@ -131,7 +139,7 @@ export function restartPlan(startOn) {
   store.update((st) => {
     const t = st.training;
     if (startOn !== undefined) t.startOn = startOn;
-    t.plan = sportPlan(t, { ...createPlan(firstDay(t), t.days, t.cardio), cycle: t.plan?.cycle || 1 });
+    t.plan = withPast(t, sportPlan(t, { ...createPlan(firstDay(t), t.days, t.cardio), cycle: t.plan?.cycle || 1 }));
   });
 }
 
@@ -265,7 +273,9 @@ export function moveDay(date, target) {
   }
   store.update((st) => {
     const d = st.training.plan.days.find((x) => x.date === date);
+    d.from ??= date;
     d.date = target;
+    if (d.from === target) delete d.from; // terug op de oorspronkelijke dag
     st.training.plan.days.sort((a, b) => (a.date < b.date ? -1 : 1));
   });
 }

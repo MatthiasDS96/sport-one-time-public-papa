@@ -2,5 +2,10 @@
 <body style="margin:0;background:#000">
 <!-- Toont de app op iPhone-breedte (393 px) voor schermafbeeldingen: tests/phone.html?demo=1#/week -->
 <iframe id="f" style="width:393px;height:100vh;border:0;display:block"></iframe>
-<script>document.getElementById('f').src = '../index.html' + location.search + location.hash;</script>
+<script>document.getElementById('f').src = '../index.html' + location.search + location.hash;
+// &klik=9: eerst 9 keer op de grote knop tikken (een stap verderop in de training)
+const n = Number(new URLSearchParams(location.search).get('klik'));
+const f = document.getElementById('f');
+if (n) f.onload = async () => { for (let i = 0; i < n; i++) { f.contentDocument.querySelector('.wo-main')?.click(); await new Promise((r) => setTimeout(r, 20)); } };
+</script>
 </body>

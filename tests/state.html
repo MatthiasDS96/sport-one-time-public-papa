@@ -1,0 +1,68 @@
+<!doctype html><meta charset="utf-8"><title>Toestandstest</title>
+<main id="main"></main><nav id="tabs"></nav><pre id="out">bezig…</pre>
+<script>
+// Dagwissel, scherm aanhouden, geschiedenis en klok met een nagemaakte datum. bash run-tests.sh state
+const RD = Date;
+let NOW = new RD(2026, 11, 23, 22).getTime();
+window.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } };
+let locks = 0;
+Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { locks++; const l = { released: false, release: async () => { if (!l.released) { l.released = true; locks--; } } }; return l; } } });
+</script>
+<script type="module">
+import * as store from '../js/store.js';
+const res = [], out = document.getElementById('out');
+const check = (label, cond, extra = '') => res.push(`${cond ? 'OK  ' : 'FOUT'} ${label}${extra !== '' ? ` (${extra})` : ''}`);
+const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+const go = async (hash) => { location.hash = hash; await wait(80); };
+const at = (iso, hour = 12) => { const [y, m, d] = iso.split('-').map(Number); NOW = new RD(y, m - 1, d, hour).getTime(); };
+const fresh = (iso, more = {}) => { at(iso); store.replaceForDemo({ profile: { name: 'Demo', sex: 'm', birth: '1995-06-15', height: 178, weight: 75, goal: 'recomp', trainingDays: 3 },
+  training: undefined, ...more }); };
+const text = () => document.getElementById('main').textContent;
+const btn = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent));
+try {
+  const [ts, fs, D, L] = await Promise.all(['training/training-store', 'nutrition/food-store', 'dates', 'training/library'].map((f) => import(`../js/${f}.js`)));
+  const home = (more = {}) => ({ training: { ...ts.DEFAULT_TRAINING, sport: null, sessions: {}, activities: [], ...more } });
+  fresh('2026-12-23', home());
+  await import('../js/app.js');
+  // dagwissel
+  at('2026-12-24', 7); document.dispatchEvent(new Event('visibilitychange')); await wait();
+  check('dagwissel: Vandaag springt mee', /24 dec/.test(text()) && !/woensdag 23 dec/i.test(document.querySelector('h1').textContent), document.querySelector('h1').textContent);
+  // scherm aanhouden
+  fresh('2026-12-23', home()); ts.ensureTraining(); await go('#/training/doe/2026-12-23');
+  for (let i = 0; i < 4; i++) { document.querySelector('.wo-main')?.click(); await wait(); }
+  const during = locks; await go('#/vandaag');
+  check('scherm: één slot tijdens de training, geen erna', during === 1 && locks === 0, `${during} → ${locks}`);
+  // geschiedenis
+  fresh('2026-12-07', home()); ts.ensureTraining();
+  for (const d of ts.training().plan.days.filter((x) => x.date < '2026-12-22' && x.type !== 'CARDIO')) { at(d.date, 20); ts.markDone(d.date); }
+  at('2026-12-22'); const k = ts.streak(); ts.restartPlan();
+  check('opnieuw vanaf Basis: reeks en verleden blijven', k > 5 && ts.streak() === k && ts.statusOn('2026-12-07') === 'done', `${k} → ${ts.streak()}`);
+  fresh('2026-09-07', home()); ts.ensureTraining();
+  const all = ts.training().plan.days.filter((x) => x.type !== 'CARDIO');
+  for (const d of all) { at(d.date, 20); ts.markDone(d.date); }
+  at(D.addDays(L.planEnd(ts.training().plan), 1)); ts.ensureTraining();
+  check('volgende cyclus: reeks en verleden blijven', ts.training().plan.cycle === 2 && ts.streak() === all.length, ts.streak());
+  // verplaatst + cardio wijzigen
+  fresh('2027-01-11', home()); ts.ensureTraining(); at('2027-01-13'); ts.moveDay('2027-01-13', '2027-01-14'); at('2027-01-14'); ts.updateTrainingSettings({ cardio: [6] });
+  const days = ts.weekDays('2027-01-11').map((d) => d.date.slice(8)).join(' ');
+  check('verplaatste training blijft na cardio wijzigen', days === '11 14 15 17', days);
+  // klok: gsm op slot
+  fresh('2027-01-11', home()); ts.ensureTraining(); await go('#/training/doe/2027-01-11'); btn(/Start klok/).click(); NOW += 200000; await wait(500);
+  check('oefenklok loopt door met het scherm op slot', /Stap 2 van/.test(document.querySelector('.wo-segs').getAttribute('aria-label')));
+  // onderblad weg bij navigeren
+  fresh('2027-01-11', home()); await go('#/profiel'); await go('#/vandaag'); btn(/sport/i)?.click(); await wait();
+  const open = document.querySelectorAll('.sheet-wrap').length; await go('#/training');
+  check('open keuzeblad verdwijnt bij navigeren', open === 1 && !document.querySelector('.sheet-wrap'), open);
+  await go('#/week/2027-02-01'); check('kop: over 3 weken', text().includes('Over 3 weken'));
+  // elk scherm opent zonder fout, met zwemmen (standaard) en thuistraining
+  const broken = [];
+  for (const sport of ['SWIM', null]) {
+    fresh('2027-01-11', home({ sport })); ts.ensureTraining();
+    for (const r of ['vandaag', 'vandaag/2027-01-12', 'vandaag/2026-12-01', 'week', 'week/2026-11-30', 'recepten', 'training', 'training/dag/2027-01-11', ...(sport ? [] : ['training/doe/2027-01-11']),
+      'training/klaar/2027-01-11', 'kalender', 'oefeningen', 'oefening/SQUAT', 'vooruitgang', 'evaluatie/2027-01-11', 'metingen', 'producten', 'profiel']) { await go(`#/${r}`); if (/Er ging iets mis/.test(text())) broken.push(r); }
+  }
+  check('elk scherm opent', !broken.length, broken.join(', '));
+} catch (e) { res.push(`FOUT ${e.stack}`); }
+const fails = res.filter((r) => r.startsWith('FOUT')).length;
+out.textContent = `${fails ? `TOESTAND: ${fails} FOUT` : 'TOESTAND OK'}\n${res.join('\n')}`;
+</script>

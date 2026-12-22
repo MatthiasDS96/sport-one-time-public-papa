@@ -1,11 +1,11 @@
 // Service worker: bewaart de app op het toestel zodat ze zonder internet werkt.
 // Verhoog VERSION bij elke nieuwe versie, dan haalt de telefoon de nieuwe bestanden op.
-const VERSION = 'sport-papa-v3';
+const VERSION = 'sport-papa-v4';
 // Enkel eigen caches opruimen: de andere versies (jouw, zus) staan op hetzelfde domein (github.io) met een andere naam.
 const PREFIX = VERSION.replace(/\d+$/, '');
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/ui.js', 'js/store.js', 'js/dates.js',
+  'js/app.js', 'js/ui.js', 'js/awake.js', 'js/store.js', 'js/dates.js',
   'js/data/foods.js', 'js/data/recipes.js', 'js/data/quick-foods.js',
   'js/nutrition/calc.js', 'js/nutrition/planner.js', 'js/nutrition/food-store.js', 'js/nutrition/prices.js', 'js/nutrition/free.js', 'js/nutrition/off.js',
   'js/views/today.js', 'js/views/recipes.js', 'js/views/profile.js', 'js/views/free.js',
@@ -27,19 +27,10 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
-// Eerst het netwerk (zodat updates meteen binnenkomen), zonder internet uit de cache.
+// Eerst de bewaarde versie: start meteen, ook met slecht bereik, en nooit oude en nieuwe bestanden door elkaar.
+// Een nieuwe VERSION wordt op de achtergrond opgehaald; app.js herlaadt daarna.
 self.addEventListener('fetch', (e) => {
   // enkel de app zelf (zelfde herkomst); online zoekresultaten e.d. niet bewaren
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
-  e.respondWith(
-    fetch(e.request, { cache: 'no-cache' }) // altijd bij de server nagaan of er een nieuwere versie is
-      .then((res) => {
-        // site even weg (bv. 404)? dan de bewaarde versie gebruiken
-        if (!res.ok) return caches.match(e.request, { ignoreSearch: true }).then((c) => c || res);
-        const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(e.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(e.request, { ignoreSearch: true })),
-  );
+  e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
 });

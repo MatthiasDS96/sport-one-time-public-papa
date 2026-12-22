@@ -440,6 +440,23 @@ export function generateWeek(monday, settings, t, opts = {}) {
   return p;
 }
 
+/**
+ * Herstelsnack mee met een verschoven training: staat hij op een dag zonder training, dan wisselt hij van plaats met het
+ * tussendoortje van de trainingsdag zonder herstelsnack. Enkel `dates` (vanaf vandaag, nog niet gegeten); niets te doen → zelfde plan.
+ */
+export function movePost(plan, trainingDates, dates) {
+  const post = (d) => !!plan.days[d]?.snack2?.post;
+  const from = dates.filter((d) => post(d) && !trainingDates.includes(d)), to = dates.filter((d) => plan.days[d] && !post(d) && trainingDates.includes(d));
+  if (!from.length || !to.length) return plan;
+  const p = structuredClone(plan);
+  to.slice(0, from.length).forEach((d, i) => {
+    const a = p.days[from[i]], b = p.days[d], old = b.snack2;
+    b.snack2 = a.snack2;
+    if (old) a.snack2 = old; else delete a.snack2;
+  });
+  return p;
+}
+
 /** Hoort een maaltijd bij het eerste deel (ma–wo + meal prep zondag = eerste boodschappen) of bij do–zo + meal prep woensdag? */
 export function firstPart(plan, date, e) {
   const batch = e?.batch && plan.batches.find((b) => b.id === e.batch);
@@ -727,7 +744,7 @@ export function prepPlan(session) {
   const shared = [...uses].filter(([, parts]) => parts.length > 1).map(([id, parts]) => ({
     name: FOODS[id].n, parts, hint: SHARED_HINT[FOODS[id].cat] || 'Snijd alles in één keer, verdeel daarna.' }));
   const queues = items.map((it) => it.recipe.steps.map((text, i) => ({ recipe: it.recipe.name, text, phase: it.recipe.phases?.[i] || 'P' })));
-  if (session.eggs) queues.push([{ recipe: 'Eieren', text: `Kook ${session.eggs} eieren 8 minuten, laat schrikken onder koud water en bewaar ze in de koelkast.`, phase: 'W' }]);
+  if (session.eggs) queues.push([{ recipe: 'Eieren', text: `Kook ${session.eggs} ${session.eggs === 1 ? 'ei' : 'eieren'} 8 minuten, laat schrikken onder koud water en bewaar in de koelkast.`, phase: 'W' }]);
   const steps = [];
   for (;;) {
     const open = queues.filter((q) => q.length);

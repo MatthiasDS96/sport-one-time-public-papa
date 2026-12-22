@@ -1,8 +1,8 @@
 // Koppeling tussen de planner (pure logica) en de opslag.
 import * as store from '../store.js';
 import { targets } from './calc.js';
-import { rescale, generateWeek, recipeIds, swapMeal, recipeById, officeBreakfasts, familyDinner, DEFAULT_FOOD_SETTINGS, PLAN_VERSION } from './planner.js';
-import { addDays, mondayOf, today } from '../dates.js';
+import { rescale, generateWeek, recipeIds, swapMeal, recipeById, officeBreakfasts, familyDinner, movePost, DEFAULT_FOOD_SETTINGS, PLAN_VERSION } from './planner.js';
+import { addDays, mondayOf, today, weekDates } from '../dates.js';
 import { trainingDatesBetween, movementOn } from '../training/training-store.js';
 import { freeWeek, freeDay, eatenItem } from './free.js';
 
@@ -30,12 +30,21 @@ const recent = (monday) => [-7, -14].flatMap((d) => { const p = planFor(addDays(
 /** Verwijst het plan enkel naar recepten die nog bestaan? */
 const valid = (plan) => Object.values(plan.days).every((d) => Object.values(d).every((e) => e.office || e.free || e.family || recipeById(e.recipe)));
 
+/** Plan van die week (zie `weekPlan`), met de herstelsnack op de huidige trainingsdagen. */
+export function ensurePlan(monday) {
+  const plan = weekPlan(monday);
+  if (!plan || monday < mondayOf(today())) return plan;
+  const next = movePost(plan, trainingDates(monday), weekDates(monday).filter((d) => d >= today() && !dayLog(d).eaten?.snack2));
+  if (next !== plan) store.update((s) => { s.plans[monday] = next; });
+  return next;
+}
+
 /**
  * Geeft het plan van die week; maakt het aan als het nog niet bestaat. Plannen van volgende weken van een oudere
  * plannerversie (en plannen met verwijderde recepten) worden opnieuw gemaakt; de lopende week blijft zoals ze is.
  * Voorbije week zonder plan → null.
  */
-export function ensurePlan(monday) {
+function weekPlan(monday) {
   const existing = planFor(monday);
   const now = mondayOf(today());
   if (existing && valid(existing) && (monday < now || (monday === now && existing.v !== PLAN_VERSION))) return existing;

@@ -1,5 +1,5 @@
 // Kleine DOM-hulpjes, iconen en herbruikbare componenten.
-import { addDays, shortDate, dayShort } from './dates.js';
+import { addDays, shortDate, longDate, dayShort, parse, today, mondayOf, weekDates, holiday } from './dates.js';
 
 /** h('div', { class: 'card', onclick: fn }, 'tekst', kindElement, [lijst]) */
 export function h(tag, attrs = {}, ...children) {
@@ -52,6 +52,7 @@ const PATHS = {
   leaf: 'M5 21c0-9 5-15 15-16 0 10-5 15-14 15M5 21l8-8',
   wind: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   chart: 'M4 20h16M7 16v-4M12 16V7M17 16v-6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
 export function icon(name, cls = '') {
@@ -83,11 +84,19 @@ export function ring(value, max, { size = 168, stroke = 14, label = '', sub = ''
     h('div', { class: 'ring-center' }, h('div', { class: 'ring-value' }, label), h('div', { class: 'ring-sub' }, sub)));
 }
 
-/** Horizontale balk (eiwit, koolhydraten, vet). */
-export function bar(name, value, max, color, unit = 'g') {
-  return h('div', { class: 'bar' },
-    h('div', { class: 'bar-head' }, h('span', {}, name), h('span', { class: 'muted' }, h('b', {}, value), ` / ${max} ${unit}`)),
-    progress(max > 0 ? value / max : 0, color));
+/**
+ * Wat je nog mag eten: groot getal, balk en kolommen per macro ([naam, gegeten, doel, kleur]); daaronder `rest` (maaltijden, uitleg).
+ */
+export function energyCard(eaten, goal, macros, ...rest) {
+  const left = goal - eaten;
+  return h('div', { class: 'card energy' },
+    h('div', { class: 'en-head' },
+      h('div', { class: left < 0 ? 'warn' : '' }, h('b', {}, nl(Math.abs(left))), left < 0 ? ' kcal boven je doel' : ' kcal te gaan'),
+      h('span', { class: 'muted small' }, `doel ${nl(goal)}`)),
+    progress(eaten / goal, left < 0 ? 'var(--orange)' : 'var(--accent)'),
+    h('div', { class: 'macros' }, macros.map(([name, v, max, color]) => h('div', {},
+      h('div', { class: 'small muted' }, name), h('div', {}, h('b', {}, v), h('span', { class: 'muted small' }, ` / ${max} g`)), progress(v / max, color)))),
+    rest);
 }
 
 export function chip(text, cls = '') {
@@ -119,6 +128,9 @@ export function sheet(title, content) {
   requestAnimationFrame(() => wrap.classList.add('open'));
   return close;
 }
+
+/** Open onderbladen weg (bij het navigeren, bv. terugvegen). */
+export const closeSheets = () => document.querySelectorAll('.sheet-wrap').forEach((x) => x.remove());
 
 /** Info-knopje dat een uitleg in een onderblad toont (bv. welk product je koopt). */
 export function infoBtn(title, text) {
@@ -159,6 +171,29 @@ export function pageHead(eyebrow, title, prev = null, next = null) {
       h('a', { class: 'icon-btn', href: prev, 'aria-label': 'Vorige' }, icon('chevronL')),
       h('a', { class: 'icon-btn', href: next, 'aria-label': 'Volgende' }, icon('chevronR'))) : null);
 }
+
+/** Kop met enkel een titel (en klein ondertiteltje) en ronde knoppen rechts. */
+export const titleHead = (title, sub, ...actions) => h('div', { class: 'page-head' },
+  h('div', {}, h('h1', {}, title), sub ? h('div', { class: 'muted small' }, sub) : null), h('div', { class: 'head-nav' }, actions));
+
+/** De 7 dagen van de week van `date` (gekozen dag in het wit), met pijltjes per week; mark(datum) → klasse van het bolletje of ''. */
+export function dayStrip(route, date, mark) {
+  const nav = (n, ic, label) => h('a', { class: 'ds-nav', href: `#/${route}/${addDays(date, n)}`, 'aria-label': label }, icon(ic));
+  return h('div', { class: 'day-strip' }, nav(-7, 'chevronL', 'Vorige week'),
+    weekDates(mondayOf(date)).map((d, i) => h('a', {
+      class: `ds-day ${d === date ? 'on' : ''} ${d === today() ? 'today' : ''} ${holiday(d) ? 'holiday' : ''}`,
+      href: `#/${route}/${d}`, 'aria-label': longDate(d), 'aria-current': d === date ? 'date' : null,
+    }, h('span', {}, dayShort(i)), h('b', {}, parse(d).getDate()), h('i', { class: `ds-dot ${mark(d)}` }))),
+    nav(7, 'chevronR', 'Volgende week'));
+}
+
+/** Tegel met icoon, titel en subtekst; action = href of functie, cls = 'lime' of 'blue' voor een gekleurde. */
+export function actionTile(ic, title, sub, action, cls = '') {
+  const link = typeof action === 'string';
+  return h(link ? 'a' : 'button', { class: `atile ${cls}`, href: link ? action : null, onclick: link ? null : action },
+    icon(ic), h('span', {}, h('b', {}, title), h('span', {}, sub)));
+}
+export const tileGrid = (...tiles) => h('div', { class: 'tile-grid' }, tiles);
 
 export const tile = (value, label) => h('div', { class: 'tile' }, h('div', { class: 'tile-value' }, value), h('div', { class: 'tile-label' }, label));
 export const fact = (label, value) => h('div', { class: 'fact' }, h('span', { class: 'muted' }, label), h('b', {}, value));
@@ -208,8 +243,14 @@ export const macroTiles = (m) => h('div', { class: 'macro-tiles' },
 export const progress = (fraction, color = 'var(--accent)') => h('div', { class: 'bar-track' },
   h('div', { class: 'bar-fill', style: { width: `${Math.min(100, Math.max(0, fraction * 100))}%`, background: color } }));
 
+/** 'Deze week', 'Volgende week', 'Over 3 weken', '2 weken geleden' */
+function weekName(monday, thisMonday) {
+  const n = Math.round((parse(monday) - parse(thisMonday)) / 604800000);
+  return { 0: 'Deze week', 1: 'Volgende week', [-1]: 'Vorige week' }[n] ?? (n > 0 ? `Over ${n} weken` : `${-n} weken geleden`);
+}
+
 /** Kop van een weekscherm (Eten): "Deze week" + datums, pijltjes naar vorige/volgende week. */
-export const weekHead = (monday, thisMonday) => pageHead(monday === thisMonday ? 'Deze week' : monday > thisMonday ? 'Volgende week' : 'Vorige week',
+export const weekHead = (monday, thisMonday) => pageHead(weekName(monday, thisMonday),
   `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`, `#/week/${addDays(monday, -7)}`, `#/week/${addDays(monday, 7)}`);
 
 /** Weekdagen voor `segmented`: [[0, 'ma'], ...]. */

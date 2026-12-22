@@ -187,7 +187,7 @@ function realign(plan, from, first, n) {
     if (d.date < from || !SWAP[d.workout]) return d;
     const workout = next;
     next = SWAP[next];
-    const week = plan.days.filter((x) => x.week === d.week && x.type !== 'CARDIO');
+    const week = plan.days.filter((x) => mondayOf(x.date) === mondayOf(d.date) && x.type !== 'CARDIO');
     return { ...d, workout, finisher: finisherFor(workout, d.phase, n, week.at(-1).date === d.date) };
   }) };
 }
@@ -206,6 +206,18 @@ export function keepSwaps(plan, old, from) {
     const o = before.get(d.date);
     return o && SWAP[d.workout] === o.workout ? { ...d, workout: o.workout, finisher: o.finisher } : d;
   }) };
+}
+
+/**
+ * Na herberekenen (zelfde trainingsdagen): trainingen die verplaatst zijn (`from` = oorspronkelijke datum) blijven op hun
+ * nieuwe dag staan, ook als ze naar vóór `today` verplaatst waren (dan niet nog eens op de oude dag).
+ */
+export function keepMoves(plan, old, today) {
+  const moved = old.days.filter((d) => d.from && (d.date >= today || d.from >= today));
+  if (!moved.length) return plan;
+  const keep = moved.filter((d) => d.date >= today), gone = new Set(moved.map((d) => d.from)), taken = new Set(keep.map((d) => d.date));
+  const rest = plan.days.filter((d) => d.date < today || !(taken.has(d.date) || (d.type !== 'CARDIO' && (gone.has(d.date) || gone.has(d.from)))));
+  return { ...plan, days: [...rest, ...keep].sort((a, b) => (a.date < b.date ? -1 : 1)) };
 }
 
 /** Na herberekenen: boven/onder gaat verder op je laatst gedane training (t.e.m. `today`). */

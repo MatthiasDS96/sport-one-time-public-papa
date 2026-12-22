@@ -96,7 +96,7 @@ f.onload = async () => {
     bread().querySelector('.meal-body').click(); await sleep(350);
     sheet().querySelector('[aria-label=Meer], .stepper button:last-child').click(); await sleep(100);
     await click('Bewaren', sheet());
-    check('boterhammen: 4 stuks, 640 kcal', /× 4/.test(bread()?.textContent) && /640 kcal/.test(bread()?.textContent), bread()?.textContent);
+    check('boterhammen: 4 stuks, 640', /× 4/.test(bread()?.textContent) && /640/.test(bread()?.textContent), bread()?.textContent);
     await click('Dag volledig ingegeven');
     check('dag afgesloten', doc.getElementById('main').innerText.includes('Dag afgesloten') && !btn('Dag volledig ingegeven'));
     await click('Dag weer openen');

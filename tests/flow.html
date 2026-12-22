@@ -15,7 +15,7 @@ f.onload = async () => {
   const doc = f.contentDocument;
   const log = [];
   let backed = false, backOk = false, swapped = false, swapOk = false;
-  const stepNo = () => Number(doc.querySelector('.wo-title .small')?.textContent.match(/Stap (\d+)/)?.[1]);
+  const stepNo = () => Number(doc.querySelector('.wo-segs')?.getAttribute('aria-label').match(/Stap (\d+)/)?.[1]);
   try {
     for (let i = 0; i < 400; i++) {
       await sleep(30);
@@ -23,21 +23,20 @@ f.onload = async () => {
       const by = (t) => buttons.find((b) => b.textContent.trim() === t);
       const opt = doc.querySelector('.sheet-wrap:not(.gone) .option'); // keuzeblad (oefening overslaan): eerste reden
       if (opt) { log.push('reden'); opt.closest('.sheet-wrap').classList.add('gone'); opt.click(); continue; }
-      const save = by('OPSLAAN');
+      const save = by('Opslaan');
       if (save) { save.click(); break; }
-      if (!backed && log.includes('SET KLAAR') && by('Vorige stap')) { // één keer terug na de eerste set
-        backed = true; const before = stepNo(); by('Vorige stap').click(); await sleep(50);
+      if (!backed && log.some((x) => /^Set/.test(x)) && by('Vorige')) { // één keer terug na de eerste set
+        backed = true; const before = stepNo(); by('Vorige').click(); await sleep(50);
         backOk = stepNo() === before - 1 && !!doc.querySelector('.wo-stepper'); log.push('terug'); continue;
       }
-      if (!swapped && by('Andere oefening')) { // één keer een andere oefening kiezen (enkel vandaag)
-        swapped = true; const name = () => doc.querySelector('.wo-name')?.textContent; const before = name();
-        by('Andere oefening').click(); await sleep(400);
+      if (!swapped && by('Wissel')) { // één keer een andere oefening kiezen (enkel vandaag)
+        swapped = true; const name = () => doc.querySelector('.wo-ex h1')?.textContent; const before = name();
+        by('Wissel').click(); await sleep(400);
         const pick = () => { const o = doc.querySelector('.sheet-wrap:not(.gone) .option'); o.closest('.sheet-wrap').classList.add('gone'); o.click(); };
         pick(); await sleep(700); pick(); await sleep(100);
         swapOk = name() !== before; log.push(`andere oefening: ${before} → ${name()}`); continue;
       }
-      const round = buttons.find((x) => /^(START RONDE|RONDE KLAAR)/.test(x.textContent.trim())); // bokszakrondes echt doorklikken
-      const b = by('SET KLAAR') || by('KLAAR') || round || by('Overslaan') || by('Oefening overslaan') || by('START') || by('Stop en bewaar rondes');
+      const b = doc.querySelector('.wo-main') || by('Overslaan'); // de grote knop onderaan (rondes van de bokszak echt doorklikken)
       if (!b) throw new Error('Geen knop op stap ' + i + ': ' + doc.body.innerText.slice(0, 200));
       log.push(b.textContent.trim());
       b.click();
@@ -45,8 +44,8 @@ f.onload = async () => {
     await sleep(100);
     const text = doc.body.innerText;
     const okHash = f.contentWindow.location.hash.startsWith('#/training/klaar/');
-    const sets = log.filter((x) => x === 'SET KLAAR').length;
-    const rounds = log.filter((x) => x === 'RONDE KLAAR').length;
+    const sets = log.filter((x) => /^Set \d+ klaar$/.test(x)).length;
+    const rounds = log.filter((x) => x === 'Ronde klaar').length;
     out.textContent = (okHash && text.includes('Opgeslagen') && backOk && swapOk ? 'FLOW OK' : 'FLOW MISLUKT') + ` · ${log.find((x) => x.startsWith('andere')) || 'geen andere oefening'}` +
       ` · terug ${backOk ? 'ok' : 'MISLUKT'} · ${sets} sets gelogd · ${rounds} rondes · ${log.length} klikken\n` + text.slice(0, 400);
   } catch (e) { out.textContent = 'FLOW MISLUKT: ' + e.message; }

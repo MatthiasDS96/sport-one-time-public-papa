@@ -1,16 +1,16 @@
 // Uitvoermodus: stap voor stap door de training, sets loggen, rusttimer en intervaltimer.
-import { h, icon, ring, progress, choiceSheet, segmented } from '../ui.js';
+import { h, icon, ring, choiceSheet, segmented } from '../ui.js';
 import * as ts from '../training/training-store.js';
-import { BLOCKS, itemTarget, bandText, previousSets, SKIP_REASONS, replaceItem, shortVersion } from '../training/library.js';
+import { BLOCKS, itemTarget, bandText, previousSets, SKIP_REASONS, replaceItem, shortVersion, estimatedMinutes } from '../training/library.js';
 import { addDays } from '../dates.js';
 import { alternatives, byCode, exName, targetText } from '../training/catalog.js';
 import { skippedCard, adviceText, complaintSheet } from './training.js';
 import { bodyMap } from './body.js';
+import { keepAwake, letSleep } from '../awake.js';
 
-const DRAFT_KEY = 'sport-web-draft'; // + '-' + datum: één klad per training
+const DRAFT_KEY = 'sport-papa-draft'; // + '-' + datum: één klad per training
 let run = null;          // lopende training
 let timer = null;        // setInterval-id
-let wakeLock = null;
 
 function saveDraft() {
   try { localStorage.setItem(`${DRAFT_KEY}-${run.date}`, JSON.stringify({ ...run, steps: undefined })); } catch { /* geen opslag */ }
@@ -49,7 +49,7 @@ const ambient = () => { try { if (navigator.audioSession) navigator.audioSession
 ambient();
 document.addEventListener('visibilitychange', () => {
   ambient();
-  if (document.hidden) { try { audio?.close(); } catch { /* */ } audio = null; } else if (run) keepAwake();
+  if (document.hidden) { try { audio?.close(); } catch { /* */ } audio = null; }
 });
 function beep(freq = 880, ms = 180) {
   try {
@@ -64,10 +64,6 @@ function beep(freq = 880, ms = 180) {
     o.start(); o.stop(audio.currentTime + ms / 1000);
     navigator.vibrate?.(ms);
   } catch { /* geen geluid */ }
-}
-
-async function keepAwake() {
-  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* niet ondersteund */ }
 }
 
 function stopTimer() {
@@ -93,14 +89,19 @@ export function renderWorkout(rerender, date, short = false) {
   if (run.finished || run.pos >= run.steps.length) return finishScreen(w, rerender);
   const step = run.steps[run.pos];
   const item = w.items[step.idx];
+  if (run.phase === 'rest' && run.restUntil <= Date.now()) run.phase = 'work'; // rust voorbij terwijl de app dicht was
   if (run.phase === 'rest') return restScreen(w, rerender);
   if (step.kind === 'interval') return intervalScreen(w, item, rerender);
   return workScreen(w, step, item, rerender);
 }
 
-function shell(w, content, rerender) {
+/** Scherm tijdens de training: voortgang per oefening bovenaan, knopjes (`tools`) en de grote knop (`main`) onderaan. */
+function shell(w, content, rerender, tools, main) {
+  const { idx } = run.steps[run.pos];
+  const todo = new Set(run.steps.slice(run.pos).map((s) => s.idx));
+  const left = estimatedMinutes({ items: w.items.filter((_, i) => todo.has(i)) });
   return h('div', { class: 'page workout' },
-    h('div', { class: 'wo-top' },
+    h('div', { class: 'wo-bar' },
       h('button', {
         class: 'icon-btn', 'aria-label': 'Stoppen',
         onclick: () => {
@@ -111,11 +112,19 @@ function shell(w, content, rerender) {
           }
         },
       }, icon('x')),
-      h('div', { class: 'wo-title' }, h('b', {}, run.short ? `${w.title} · kort` : w.title), h('span', { class: 'muted small' }, `Stap ${Math.min(run.pos + 1, run.steps.length)} van ${run.steps.length}`)),
-      h('span')),
-    progress(run.pos / run.steps.length),
-    content, backBtn(rerender));
+      h('div', { class: 'wo-segs', role: 'img', 'aria-label': `Stap ${run.pos + 1} van ${run.steps.length}` },
+        [...new Set(run.steps.map((s) => s.idx))].map((i) => h('i', { class: i < idx ? 'done' : i === idx ? 'now' : '' }))),
+      h('span', { class: 'muted small' }, left ? `nog ± ${left} min` : 'bijna klaar')),
+    content,
+    h('div', { class: 'wo-foot' }, h('div', { class: 'wo-tools' }, tools, run.history?.length ? tool('back', 'Vorige', () => stepBack(rerender)) : null), main));
 }
+
+/** Klein knopje met icoon onderaan; action = href of functie. */
+const tool = (ic, label, action) => h(typeof action === 'string' ? 'a' : 'button',
+  typeof action === 'string' ? { href: action } : { onclick: action }, icon(ic), label);
+const helpTool = (ex) => tool('play', 'Uitleg', `#/oefening/${ex.code}`);
+/** Grote knop onderaan, onder je duim. */
+const mainBtn = (label, onclick) => h('button', { class: 'btn primary wide wo-main', onclick }, icon('check'), label);
 
 /** Keuzeblad: de rest van deze oefening overslaan met een reden (komt mee in de resultaten). */
 function skipSheet(item, rerender) {
@@ -158,17 +167,14 @@ function countActive(sec = 0) {
 }
 
 /** Terug naar de vorige stap (per ongeluk op klaar getikt): wat je in die stap bewaarde, vervalt. */
-const backBtn = (rerender) => (run.history?.length ? h('button', {
-  class: 'btn ghost wide',
-  onclick: () => {
-    const p = run.history.pop();
-    stopTimer();
-    Object.assign(run, { pos: p.pos, phase: 'work', interval: null, finished: false });
-    run.sets.length = p.sets;
-    if (run.skipped) run.skipped.length = p.skipped;
-    saveDraft(); rerender();
-  },
-}, icon('back'), 'Vorige stap') : null);
+function stepBack(rerender) {
+  const p = run.history.pop();
+  stopTimer();
+  Object.assign(run, { pos: p.pos, phase: 'work', interval: null, finished: false });
+  run.sets.length = p.sets;
+  if (run.skipped) run.skipped.length = p.skipped;
+  saveDraft(); rerender();
+}
 
 function next(rerender, restSec = 0) {
   run.pos++;
@@ -195,85 +201,104 @@ function workScreen(w, step, item, rerender) {
   const setValue = (v) => { value = Math.max(0, v); valueEl.textContent = value; run.values[key] = value; run.values[setKey] = value; };
 
   const content = [
-    ...exHead(item),
+    exHead(w, item, isSet),
     adviceCard(item, rerender),
-    h('div', { class: 'wo-target' }, isSet ? `Set ${step.set} van ${item.sets} · doel ${item.min === item.max ? item.min : `${item.min}–${item.max}`}${timed ? ' s' : ''}${ex.perSide ? ' per kant' : ''}` : itemTarget(item)),
-    item.note ? h('div', { class: 'small muted center' }, item.note) : null,
+    isSet ? null : h('div', { class: 'wo-target' }, itemTarget(item)),
+    item.note ? h('div', { class: 'small muted' }, item.note) : null,
     item.band ? h('div', { class: 'chip accent wo-band' }, bandText(item)) : null,
-    isSet ? bodyMap(ex.muscles, { small: true }) : null,
   ];
+  let main;
 
   if (isSet) {
+    const setDone = () => {
+      mark();
+      run.sets.push({ code: ex.code, block: item.block, set: step.set, value, targetMax: item.max,
+        band: item.band || null, steps: item.steps ?? null, ...(item.advice?.effect === 'light' ? { light: true } : {}) });
+      beep(660, 120);
+      const lastOfItem = step.set === item.sets;
+      next(rerender, lastOfItem ? Math.min(item.rest, 90) : item.rest);
+    };
+    const done = run.sets.filter((s) => s.code === ex.code && s.block === item.block);
+    const setText = (n) => (n < step.set ? `${done.find((s) => s.set === n)?.value ?? '–'} gedaan`
+      : prev[n - 1] ? `vorige keer ${prev[n - 1].value}` : n === step.set ? 'nu' : '');
     content.push(
+      h('div', { class: 'wo-sets' }, [...Array(item.sets)].map((_, i) => h('div', { class: i + 1 < step.set ? 'done' : i + 1 === step.set ? 'now' : '' },
+        h('b', {}, `Set ${i + 1}`), h('span', {}, setText(i + 1))))),
       h('div', { class: 'wo-stepper' },
-        h('button', { class: 'round-btn', onclick: () => setValue(value - (timed ? 5 : 1)) }, '−'),
+        h('button', { class: 'round-btn', 'aria-label': 'Minder', onclick: () => setValue(value - (timed ? 5 : 1)) }, '−'),
         valueEl,
-        h('button', { class: 'round-btn', onclick: () => setValue(value + (timed ? 5 : 1)) }, '+')),
-      h('div', { class: 'center muted small' }, timed ? 'seconden volgehouden' : 'herhalingen gedaan'),
-      prev.length ? h('div', { class: 'center small prev' }, `Vorige keer: ${prev.map((s) => s.value).join(' · ')}`) : null,
-      timed ? timedHelper(item.max, setValue, ex.perSide ? 2 : 1) : null,
-      h('button', {
-        class: 'btn primary wide big-btn',
-        onclick: () => {
-          mark();
-          run.sets.push({ code: ex.code, block: item.block, set: step.set, value, targetMax: item.max,
-            band: item.band || null, steps: item.steps ?? null, ...(item.advice?.effect === 'light' ? { light: true } : {}) });
-          beep(660, 120);
-          const lastOfItem = step.set === item.sets;
-          next(rerender, lastOfItem ? Math.min(item.rest, 90) : item.rest);
-        },
-      }, icon('check'), 'SET KLAAR'));
+        h('button', { class: 'round-btn', 'aria-label': 'Meer', onclick: () => setValue(value + (timed ? 5 : 1)) }, '+')),
+      h('div', { class: 'center muted' }, `${timed ? 'seconden' : 'herhalingen'}${ex.perSide ? ' per kant' : ''}, doel ${item.min === item.max ? item.min : `${item.min} tot ${item.max}`}`),
+      timed ? timedHelper(item.max, (v) => { setValue(v); setDone(); }, ex.perSide ? 2 : 1) : null);
+    main = mainBtn(`Set ${step.set} klaar`, setDone);
   } else {
-    content.push(
-      timed ? timedHelper(item.max, null, ex.perSide ? 2 : 1) : h('div', { class: 'center muted wo-simple' }, ex.perSide ? 'Beide kanten' : 'Rustig en gecontroleerd'),
-      h('button', { class: 'btn primary wide big-btn', onclick: () => { mark(); next(rerender, item.rest); } }, icon('check'), 'KLAAR'));
+    const done = () => { mark(); next(rerender, item.rest); };
+    content.push(timed ? timedHelper(item.max, done, ex.perSide ? 2 : 1) : h('div', { class: 'center muted wo-simple' }, ex.perSide ? 'Beide kanten' : 'Rustig en gecontroleerd'));
+    main = mainBtn('Volgende', done);
   }
-  content.push(h('a', { class: 'btn ghost wide', href: `#/oefening/${ex.code}` }, 'Uitleg en video'),
-    isSet && alternatives(ex, ts.training().equipment, ts.training().levels).length
-      ? h('button', { class: 'btn ghost wide', onclick: () => swapSheet(step.idx, item, rerender) }, icon('swap'), 'Andere oefening') : null,
-    h('button', { class: 'btn ghost wide', onclick: () => skipSheet(item, rerender) }, 'Oefening overslaan'));
-  return shell(w, content, rerender);
+  return shell(w, content, rerender, [helpTool(ex),
+    isSet && alternatives(ex, ts.training().equipment, ts.training().levels).length ? tool('swap', 'Wissel', () => swapSheet(step.idx, item, rerender)) : null,
+    tool('chevronR', 'Overslaan', () => skipSheet(item, rerender))], main);
 }
 
-/** Aftelklok voor tijdsoefeningen (plank, opwarming, stretches); start altijd zelf. Per kant: de klok per kant. */
+/**
+ * Aftelklok voor tijdsoefeningen (plank, opwarming, stretches); start altijd zelf. Per kant: de klok per kant.
+ * Tijdens het lopen: Pauze/Verder en Klaar (per kant: "Kant 1 klaar" → kant 2 klaarzetten). Klok op 0 = ook klaar.
+ * Telt op de echte tijd: loopt juist verder als het scherm op slot gaat.
+ * Na de laatste kant: onDone(seconden, het minst van alle kanten): het scherm gaat dan zelf naar de volgende stap.
+ */
 function timedHelper(seconds, onDone, sides = 1) {
-  let left = seconds;
-  let side = 1;
-  let running = false;
-  const start = () => (sides > 1 ? `Start kant ${side}` : 'Start klok');
+  let left = seconds, side = 1, running = false, held = seconds, until = 0;
   const label = h('div', { class: 'ring-value' }, `${left}`);
-  const sideEl = h('span', { class: 'muted small' }, sides > 1 ? `seconden · kant 1 van ${sides}` : 'seconden');
-  const btn = h('button', { class: 'btn ghost wide' }, start());
-  const wrap = h('div', { class: 'timed' }, h('div', { class: 'timed-clock' }, label, sideEl), btn);
-  const tick = () => {
-    left--;
+  const sideEl = h('span', { class: 'muted small' });
+  const btn = h('button', { class: 'btn ghost' });
+  const doneBtn = h('button', { class: 'btn ghost', hidden: true });
+  const draw = (text) => {
     label.textContent = `${Math.max(0, left)}`;
-    if (left === 3 || left === 2 || left === 1) beep(520, 80);
-    if (left > 0) return;
+    sideEl.textContent = sides > 1 ? `seconden · kant ${side} van ${sides}` : 'seconden';
+    btn.textContent = text;
+    doneBtn.textContent = side < sides ? `Kant ${side} klaar` : 'Klaar';
+  };
+  const ready = () => { doneBtn.hidden = true; draw(sides > 1 ? `Start kant ${side}` : 'Start klok'); };
+  const finishSide = () => {
     stopTimer(); running = false; beep(990, 400);
+    held = Math.min(held, seconds - Math.max(0, left));
     left = seconds;
-    if (side < sides) side++;
-    else { side = 1; onDone?.(seconds); }
+    if (side < sides) { side++; ready(); return; }
+    const v = held;
+    side = 1; held = seconds; ready();
+    onDone?.(v);
+  };
+  const tick = () => {
+    const now = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    if (now === left) return;
+    left = now;
     label.textContent = `${left}`;
-    if (sides > 1) sideEl.textContent = `seconden · kant ${side} van ${sides}`;
-    btn.textContent = side > 1 ? start() : 'Opnieuw';
+    if (left > 0 && left <= 3) beep(520, 80);
+    if (left <= 0) finishSide();
   };
   btn.addEventListener('click', () => {
-    if (running) { stopTimer(); running = false; btn.textContent = 'Verder'; return; }
-    stopTimer();
-    running = true;
-    btn.textContent = 'Pauze';
-    timer = setInterval(tick, 1000);
+    if (running) { stopTimer(); running = false; draw('Verder'); return; }
+    stopTimer(); running = true; doneBtn.hidden = false;
+    until = Date.now() + left * 1000;
+    draw('Pauze');
+    timer = setInterval(tick, 200);
   });
-  return wrap;
+  doneBtn.addEventListener('click', finishSide);
+  ready();
+  return h('div', { class: 'timed' }, h('div', { class: 'timed-clock' }, label, sideEl), h('div', { class: 'btn-row' }, btn, doneBtn));
 }
 
 /** Grote aftelklok (m:ss) voor rust en intervallen. */
 const clock = (left, total, sub, color) => ring(left, total, { size: 220, stroke: 16, label: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, sub, color });
 
-/** Blok (opwarming, kern, ...) en naam van de oefening met link naar de uitleg. */
-const exHead = (item) => [h('div', { class: 'eyebrow wo-block' }, BLOCKS[item.block]),
-  h('a', { class: 'wo-name', href: `#/oefening/${item.exercise.code}` }, item.exercise.name, icon('chevronR', 'muted'))];
+/** "Kracht, oefening 2 van 5" en de naam van de oefening, bij krachtsets met de spieren ernaast. */
+function exHead(w, item, muscles) {
+  const same = w.items.filter((i) => i.block === item.block);
+  return h('div', { class: 'wo-ex' },
+    h('div', {}, h('div', { class: 'muted' }, `${BLOCKS[item.block]}, oefening ${same.indexOf(item) + 1} van ${same.length}`), h('h1', {}, item.exercise.name)),
+    muscles ? bodyMap(item.exercise.muscles, { small: true }) : null);
+}
 
 function restScreen(w, rerender) {
   const step = run.steps[run.pos];
@@ -289,14 +314,11 @@ function restScreen(w, rerender) {
   draw();
   timer = setInterval(draw, 1000);
   return shell(w, [
-    h('div', { class: 'eyebrow wo-block' }, 'Rust'),
     ringWrap, rirCard(w),
-    h('div', { class: 'btn-row' },
-      h('button', { class: 'btn ghost', onclick: () => { run.restUntil += 30000; saveDraft(); rerender(); } }, '+30 s'),
-      h('button', { class: 'btn primary', onclick: () => { stopTimer(); run.phase = 'work'; saveDraft(); rerender(); } }, 'Overslaan')),
     h('div', { class: 'card next-up' }, h('div', { class: 'small muted' }, 'Hierna'),
       h('b', {}, item.exercise.name), h('div', { class: 'small muted' }, step.kind === 'set' ? `Set ${step.set} van ${item.sets}` : itemTarget(item))),
-  ], rerender);
+  ], rerender, tool('plus', '30 s langer', () => { run.restUntil += 30000; saveDraft(); rerender(); }),
+  mainBtn('Verder', () => { stopTimer(); run.phase = 'work'; saveDraft(); rerender(); }));
 }
 
 /**
@@ -318,8 +340,8 @@ function intervalScreen(w, item, rerender) {
     : (run.interval = { idx: run.steps[run.pos].idx, round: 1, phase: 'ready', until: null, done: 0 });
   const ringWrap = h('div', { class: 'center-box' });
   const info = h('div', { class: 'center wo-target' });
-  const btn = h('button', { class: 'btn primary wide big-btn' });
-  const stop = h('button', { class: 'btn ghost wide' });
+  const btn = h('button', { class: 'btn primary wide wo-main' });
+  const stop = h('button');
 
   const finishIntervals = () => {
     stopTimer();
@@ -344,8 +366,8 @@ function intervalScreen(w, item, rerender) {
     const total = st.phase === 'rest' ? item.rest : item.work;
     ringWrap.replaceChildren(clock(left, total, st.phase === 'rest' ? 'rust' : st.phase === 'work' ? 'werk!' : 'klaar?', st.phase === 'rest' ? 'var(--blue)' : 'var(--accent)'));
     info.textContent = one ? '' : `Ronde ${st.round} van ${item.sets}${st.done ? ` · ${st.done} gedaan` : ''}`;
-    btn.replaceChildren(st.phase === 'work' ? (one ? 'KLAAR' : 'RONDE KLAAR') : one ? 'START' : `START RONDE ${st.phase === 'rest' ? st.round + 1 : st.round}`);
-    stop.replaceChildren(st.done ? `Stoppen en ${st.done} ${st.done === 1 ? 'ronde' : 'rondes'} bewaren` : 'Oefening overslaan');
+    btn.replaceChildren(st.phase === 'work' ? (one ? 'Klaar' : 'Ronde klaar') : one ? 'Start' : `Start ronde ${st.phase === 'rest' ? st.round + 1 : st.round}`);
+    stop.replaceChildren(icon('chevronR'), st.done ? 'Stop en bewaar' : 'Overslaan');
     if (st.until && left <= 3 && left > 0) beep(520, 80);
     if (st.until && left <= 0) {
       if (st.phase === 'work') { if (roundDone()) return; } else {
@@ -365,13 +387,13 @@ function intervalScreen(w, item, rerender) {
   draw();
   if (st.phase !== 'ready') timer = setInterval(draw, 250);
   return shell(w, [
-    ...exHead(item),
+    exHead(w, item),
     h('div', { class: 'wo-target' }, itemTarget(item)),
-    item.note ? h('div', { class: 'small muted center' }, item.note) : null,
+    item.note ? h('div', { class: 'small muted' }, item.note) : null,
     adviceCard(item, rerender),
-    ringWrap, info, btn, stop,
+    ringWrap, info,
     h('p', { class: 'hint' }, ex.code.startsWith('BAG') ? 'Combinaties: 1-2, 1-2-3, 1-2-3-2. Handen terug naar je gezicht, blijf bewegen.' : ex.tips[0] || ''),
-  ], rerender);
+  ], rerender, [helpTool(ex), stop], btn);
 }
 
 function finishScreen(w, rerender) {
@@ -402,12 +424,11 @@ function finishScreen(w, rerender) {
             ended: new Date().toISOString(), rpe, notes: notes.value, sets: run.sets, skipped: run.skipped });
           const date = run.date;
           clearDraft(date); run = null;
-          try { wakeLock?.release(); } catch { /* */ }
           showResult(result, date);
         } catch (e) { alert(e.message); }
       },
-    }, 'OPSLAAN'),
-    backBtn(rerender));
+    }, 'Opslaan'),
+    run.history?.length ? h('button', { class: 'btn ghost wide', onclick: () => stepBack(rerender) }, icon('back'), 'Vorige stap') : null);
 }
 
 function showResult(result, date) {
@@ -441,6 +462,7 @@ export function renderResult(rerender, date) {
 
 export function leavingWorkout() {
   stopTimer();
+  letSleep();
 }
 
 /** Korte versie (run.short), vandaag vervangen oefeningen (run.replace = { itemIndex: code }) toepassen, plus advies bij klachten (overslaan of lichter). */
