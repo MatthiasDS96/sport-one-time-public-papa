@@ -114,7 +114,7 @@ function shell(w, content, rerender, tools, main) {
       }, icon('x')),
       h('div', { class: 'wo-segs', role: 'img', 'aria-label': `Stap ${run.pos + 1} van ${run.steps.length}` },
         [...new Set(run.steps.map((s) => s.idx))].map((i) => h('i', { class: i < idx ? 'done' : i === idx ? 'now' : '' }))),
-      h('span', { class: 'muted small' }, left ? `nog ± ${left} min` : 'bijna klaar')),
+      h('span', { class: 'muted small' }, left ? `nog ${left} min` : 'bijna klaar')),
     content,
     h('div', { class: 'wo-foot' }, h('div', { class: 'wo-tools' }, tools, run.history?.length ? tool('back', 'Vorige', () => stepBack(rerender)) : null), main));
 }

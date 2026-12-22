@@ -1,5 +1,5 @@
 // Metingen: gewicht en omtrekken ingeven, trend, grafiek en hoe je consequent meet.
-import { h, nl, toast, back, pageHead, tile, segmented, dateInput, numInput, decimal, WEEKDAYS } from '../ui.js';
+import { h, nl, toast, backHead, tile, segmented, dateInput, numInput, decimal, WEEKDAYS } from '../ui.js';
 import * as store from '../store.js';
 import * as ms from '../measure-store.js';
 import { bodyFat, weightTrend, signedKg, weekly, WEIGH_TIPS } from '../measure.js';
@@ -15,7 +15,7 @@ export function renderMeasure(rerender) {
   const last = trend?.last;
   const fat = last && bodyFat(p.sex, p.height, last);
 
-  const page = h('div', { class: 'page' }, back(), pageHead('Metingen', 'Gewicht & lichaam'),
+  const page = h('div', { class: 'page' }, backHead('Gewicht & lichaam'),
     h('div', { class: 'stats-row' },
       tile(last ? kg(last.weight) : '–', last?.n > 1 ? `gem. van ${last.n} metingen` : 'nu'),
       tile(signedKg(trend?.change), 'vorige week'),

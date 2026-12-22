@@ -1,5 +1,5 @@
 // Weekevaluatie: oordeel, cijfers, wat goed ging, aandachtspunten en per dag.
-import { h, icon, nl, pageHead, tile, fact } from '../ui.js';
+import { h, icon, nl, backHead, arrows, tile, fact } from '../ui.js';
 import * as ts from '../training/training-store.js';
 import * as fs from '../nutrition/food-store.js';
 import { skippedCard } from './training.js';
@@ -29,8 +29,8 @@ export function renderReview(rerender, mondayParam) {
   const list = (items, ic, cls) => h('div', { class: 'card' }, items.map((t) => h('div', { class: 'review-item' }, icon(ic, cls), h('span', {}, t))));
 
   const page = h('div', { class: 'page' },
-    pageHead(monday === mondayOf(now) ? 'Weekevaluatie · tot nu toe' : 'Weekevaluatie', `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`,
-      `#/evaluatie/${addDays(monday, -7)}`, `#/evaluatie/${addDays(monday, 7)}`),
+    backHead('Evaluatie', `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}${monday === mondayOf(now) ? ', tot nu toe' : ''}`, null,
+      arrows(`#/evaluatie/${addDays(monday, -7)}`, `#/evaluatie/${addDays(monday, 7)}`)),
     h('div', { class: `card ${r.verdict === 'goed' ? 'tip' : r.verdict === 'beter' ? 'warn-card' : ''}` },
       h('h2', {}, r.title), h('p', { class: 'small muted' }, r.sub)),
     h('div', { class: 'stats-row' },

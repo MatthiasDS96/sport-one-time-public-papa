@@ -1,12 +1,11 @@
 // Kalender: per dag bolletjes voor training, andere sport en eten, plus je gewicht op weegdagen. Tik = die dag.
-import { h, nl, pageHead, tile, WEEKDAYS } from '../ui.js';
+import { h, nl, backHead, arrows, tile, WEEKDAYS } from '../ui.js';
 import * as ts from '../training/training-store.js';
 import * as fs from '../nutrition/food-store.js';
 import * as ms from '../measure-store.js';
 import { monthGrid, shiftMonth, foodMark, monthStats } from '../calendar.js';
 import { signedKg } from '../measure.js';
 import { parse, monthTitle, today, holiday } from '../dates.js';
-import { trainingTabs } from './training.js';
 
 export function renderCalendar(ymParam) {
   const now = today();
@@ -19,8 +18,7 @@ export function renderCalendar(ymParam) {
   const dot = (cls) => h('span', { class: `cal-dot ${cls}` });
 
   return h('div', { class: 'page' },
-    trainingTabs('#/kalender'),
-    pageHead('Kalender', monthTitle(ym), `#/kalender/${shiftMonth(ym, -1)}`, `#/kalender/${shiftMonth(ym, 1)}`),
+    backHead(monthTitle(ym), null, '#/training', arrows(`#/kalender/${shiftMonth(ym, -1)}`, `#/kalender/${shiftMonth(ym, 1)}`)),
     h('div', { class: 'stats-row' },
       tile(`${st.done}/${st.planned}`, 'trainingen'),
       tile(`${st.ok}/${st.logged}`, 'dagen binnen budget'),

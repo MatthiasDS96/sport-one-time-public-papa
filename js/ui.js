@@ -1,5 +1,5 @@
 // Kleine DOM-hulpjes, iconen en herbruikbare componenten.
-import { addDays, shortDate, longDate, dayShort, parse, today, mondayOf, weekDates, holiday } from './dates.js';
+import { addDays, longDate, dayShort, parse, today, mondayOf, weekDates, holiday } from './dates.js';
 
 /** h('div', { class: 'card', onclick: fn }, 'tekst', kindElement, [lijst]) */
 export function h(tag, attrs = {}, ...children) {
@@ -52,6 +52,7 @@ const PATHS = {
   leaf: 'M5 21c0-9 5-15 15-16 0 10-5 15-14 15M5 21l8-8',
   wind: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   chart: 'M4 20h16M7 16v-4M12 16V7M17 16v-6',
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
@@ -91,7 +92,7 @@ export function energyCard(eaten, goal, macros, ...rest) {
   const left = goal - eaten;
   return h('div', { class: 'card energy' },
     h('div', { class: 'en-head' },
-      h('div', { class: left < 0 ? 'warn' : '' }, h('b', {}, nl(Math.abs(left))), left < 0 ? ' kcal boven je doel' : ' kcal te gaan'),
+      h('div', { class: left < 0 ? 'warn' : 'muted' }, h('b', {}, nl(Math.abs(left))), left < 0 ? ' kcal boven je doel' : ' kcal te gaan'),
       h('span', { class: 'muted small' }, `doel ${nl(goal)}`)),
     progress(eaten / goal, left < 0 ? 'var(--orange)' : 'var(--accent)'),
     h('div', { class: 'macros' }, macros.map(([name, v, max, color]) => h('div', {},
@@ -151,9 +152,6 @@ export function dateInput(value = '', attrs = {}) {
   return input;
 }
 
-/** Tabjes bovenaan het eetgedeelte. */
-export const foodTabs = (active) => tabs([['#/week', 'Week'], ['#/recepten', 'Recepten']], active);
-
 /** Min/plus-knoppen rond een label; change(-1 of +1). */
 export const stepper = (label, change) => h('div', { class: 'stepper' },
   h('button', { class: 'icon-btn', 'aria-label': 'Minder', onclick: () => change(-1) }, '−'), label,
@@ -161,39 +159,40 @@ export const stepper = (label, change) => h('div', { class: 'stepper' },
 
 // ---------------------------------------------------------------- bouwstenen voor schermen
 
-export const back = () => h('button', { class: 'back', onclick: () => history.back() }, icon('back'), 'Terug');
+/** Paginakop: titel met klein ondertiteltje, `lead` links en ronde knoppen rechts. */
+const head = (lead, title, sub, actions) => h('div', { class: 'page-head' }, lead,
+  h('div', { class: 'head-main' }, h('h1', {}, title), sub ? h('div', { class: 'muted small' }, sub) : null),
+  actions.length ? h('div', { class: 'head-nav' }, actions) : null);
+export const titleHead = (title, sub, ...actions) => head(null, title, sub, actions);
+/** Kop van een scherm onder een ander: met ronde terugknop (naar `href`, of het vorige scherm). */
+export const backHead = (title, sub, href, ...actions) => head(h(href ? 'a' : 'button', {
+  class: 'icon-btn', href, 'aria-label': 'Terug', onclick: href ? null : () => history.back() }, icon('back')), title, sub, actions);
+/** Ronde pijltjes voor vorige/volgende (hrefs). */
+export const arrows = (prev, next) => [h('a', { class: 'icon-btn', href: prev, 'aria-label': 'Vorige' }, icon('chevronL')),
+  h('a', { class: 'icon-btn', href: next, 'aria-label': 'Volgende' }, icon('chevronR'))];
 
-/** Paginakop met bovenschrift, titel en optioneel pijltjes (hrefs) voor vorige/volgende. */
-export function pageHead(eyebrow, title, prev = null, next = null) {
-  return h('div', { class: 'page-head' },
-    h('div', {}, h('div', { class: 'eyebrow' }, eyebrow), h('h1', {}, title)),
-    prev ? h('div', { class: 'head-nav' },
-      h('a', { class: 'icon-btn', href: prev, 'aria-label': 'Vorige' }, icon('chevronL')),
-      h('a', { class: 'icon-btn', href: next, 'aria-label': 'Volgende' }, icon('chevronR'))) : null);
-}
-
-/** Kop met enkel een titel (en klein ondertiteltje) en ronde knoppen rechts. */
-export const titleHead = (title, sub, ...actions) => h('div', { class: 'page-head' },
-  h('div', {}, h('h1', {}, title), sub ? h('div', { class: 'muted small' }, sub) : null), h('div', { class: 'head-nav' }, actions));
-
-/** De 7 dagen van de week van `date` (gekozen dag in het wit), met pijltjes per week; mark(datum) → klasse van het bolletje of ''. */
+/** De 7 dagen van de week van `date` (gekozen dag in het wit); opzij vegen = andere week. mark(datum) → klasse van het bolletje of ''. */
 export function dayStrip(route, date, mark) {
-  const nav = (n, ic, label) => h('a', { class: 'ds-nav', href: `#/${route}/${addDays(date, n)}`, 'aria-label': label }, icon(ic));
-  return h('div', { class: 'day-strip' }, nav(-7, 'chevronL', 'Vorige week'),
-    weekDates(mondayOf(date)).map((d, i) => h('a', {
-      class: `ds-day ${d === date ? 'on' : ''} ${d === today() ? 'today' : ''} ${holiday(d) ? 'holiday' : ''}`,
-      href: `#/${route}/${d}`, 'aria-label': longDate(d), 'aria-current': d === date ? 'date' : null,
-    }, h('span', {}, dayShort(i)), h('b', {}, parse(d).getDate()), h('i', { class: `ds-dot ${mark(d)}` }))),
-    nav(7, 'chevronR', 'Volgende week'));
+  let x = null;
+  return h('div', { class: 'day-strip', onpointerdown: (e) => { x = e.clientX; }, onpointerup: (e) => {
+    const dx = x == null ? 0 : e.clientX - x;
+    x = null;
+    if (Math.abs(dx) > 40) location.hash = `#/${route}/${addDays(date, dx < 0 ? 7 : -7)}`;
+  } }, weekDates(mondayOf(date)).map((d, i) => h('a', {
+    class: `ds-day ${d === date ? 'on' : ''} ${d === today() ? 'today' : ''} ${holiday(d) ? 'holiday' : ''}`, draggable: 'false',
+    href: `#/${route}/${d}`, 'aria-label': longDate(d), 'aria-current': d === date ? 'date' : null,
+  }, h('span', {}, dayShort(i)), h('b', {}, parse(d).getDate()), h('i', { class: `ds-dot ${mark(d)}` }))));
 }
+export const SWIPE_HINT = 'Veeg over de dagen voor een andere week.';
 
-/** Tegel met icoon, titel en subtekst; action = href of functie, cls = 'lime' of 'blue' voor een gekleurde. */
-export function actionTile(ic, title, sub, action, cls = '') {
-  const link = typeof action === 'string';
-  return h(link ? 'a' : 'button', { class: `atile ${cls}`, href: link ? action : null, onclick: link ? null : action },
-    icon(ic), h('span', {}, h('b', {}, title), h('span', {}, sub)));
-}
-export const tileGrid = (...tiles) => h('div', { class: 'tile-grid' }, tiles);
+/** Knop of link als tegel; action = href of functie. */
+const tapTile = (cls, action, ...body) => (typeof action === 'string' ? h('a', { class: `atile ${cls}`, href: action }, body)
+  : h('button', { class: `atile ${cls}`, onclick: action }, body));
+/** Gekleurde tegel (cls = 'lime' of 'blue') met icoon, titel en subtekst. */
+export const actionTile = (ic, title, sub, action, cls) => tapTile(cls, action, icon(ic), h('b', {}, title), h('span', {}, sub));
+/** Kleine tegel: label met daaronder een waarde en wat uitleg. */
+export const statTile = (label, value, sub, action) => tapTile('stat', action, h('span', {}, label), h('div', {}, h('b', {}, value), ' ', h('span', {}, sub)));
+export const tileGrid = (...tiles) => (tiles.some(Boolean) ? h('div', { class: 'tile-grid' }, tiles) : '');
 
 export const tile = (value, label) => h('div', { class: 'tile' }, h('div', { class: 'tile-value' }, value), h('div', { class: 'tile-label' }, label));
 export const fact = (label, value) => h('div', { class: 'fact' }, h('span', { class: 'muted' }, label), h('b', {}, value));
@@ -211,10 +210,6 @@ export function segmented(options, isOn, onPick, pills = false) {
   draw();
   return wrap;
 }
-
-/** Tabjes bovenaan een gedeelte: [[href, label], ...] */
-export const tabs = (items, active) => h('div', { class: 'segmented top-seg' },
-  items.map(([href, label]) => h('a', { href, class: href === active ? 'on' : '' }, label)));
 
 /** Rij in een lijstkaart met titel, subtekst en pijltje. */
 export const listRow = (href, title, sub, lead = null, cls = '') => h('a', { class: `ex-row ${cls}`, href },
@@ -244,14 +239,10 @@ export const progress = (fraction, color = 'var(--accent)') => h('div', { class:
   h('div', { class: 'bar-fill', style: { width: `${Math.min(100, Math.max(0, fraction * 100))}%`, background: color } }));
 
 /** 'Deze week', 'Volgende week', 'Over 3 weken', '2 weken geleden' */
-function weekName(monday, thisMonday) {
+export function weekName(monday, thisMonday) {
   const n = Math.round((parse(monday) - parse(thisMonday)) / 604800000);
   return { 0: 'Deze week', 1: 'Volgende week', [-1]: 'Vorige week' }[n] ?? (n > 0 ? `Over ${n} weken` : `${-n} weken geleden`);
 }
-
-/** Kop van een weekscherm (Eten): "Deze week" + datums, pijltjes naar vorige/volgende week. */
-export const weekHead = (monday, thisMonday) => pageHead(weekName(monday, thisMonday),
-  `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`, `#/week/${addDays(monday, -7)}`, `#/week/${addDays(monday, 7)}`);
 
 /** Weekdagen voor `segmented`: [[0, 'ma'], ...]. */
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6].map((d) => [d, dayShort(d)]);

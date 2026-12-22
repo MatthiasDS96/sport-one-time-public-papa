@@ -1,12 +1,12 @@
 // Mijn producten: wat je eerder ingaf of online vond (Recent, Snel toevoegen) aanpassen, verwijderen of toevoegen.
-import { h, icon, nl, toast, back, pageHead, sheet, segmented, submit } from '../ui.js';
+import { h, icon, nl, toast, backHead, sheet, segmented, submit } from '../ui.js';
 import { foodFields } from './free.js';
 import * as fs from '../nutrition/food-store.js';
 import { row } from './today.js';
 
 export function renderMyFoods(rerender) {
   const list = fs.recentFoods();
-  return h('div', { class: 'page' }, back(), pageHead('Profiel', 'Mijn producten'),
+  return h('div', { class: 'page' }, backHead('Mijn producten'),
     h('p', { class: 'small muted' }, 'Wat je eerder ingaf of online vond. Deze lijst verschijnt bij Recent en Snel toevoegen. Tik om aan te passen.'),
     h('button', { class: 'btn primary wide', onclick: () => editor(null, rerender) }, icon('plus'), 'Nieuw product'),
     list.length ? list.map((x, i) => row({ name: x.name,

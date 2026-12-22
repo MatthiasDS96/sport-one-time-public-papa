@@ -1,5 +1,5 @@
 import {
-  h, icon, nl, toast, dateInput, pageHead, macroTiles, fact, segmented, toggleIn, WEEKDAYS, decimal, numInput, listRow, submit,
+  h, icon, nl, toast, dateInput, titleHead, macroTiles, fact, segmented, toggleIn, WEEKDAYS, decimal, numInput, listRow, submit,
 } from '../ui.js';
 import * as store from '../store.js';
 import * as fs from '../nutrition/food-store.js';
@@ -103,7 +103,7 @@ export function renderProfile(rerender) {
   });
 
   return h('div', { class: 'page' },
-    pageHead(s.profile.name || 'Profiel', 'Profiel & doelen'),
+    titleHead('Profiel & doelen', s.profile.name),
 
     h('div', { class: 'card' },
       h('h2', {}, 'Jouw dagdoel'),

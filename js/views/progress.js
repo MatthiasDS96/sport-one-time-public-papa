@@ -1,5 +1,5 @@
 // Vooruitgang: totalen, trainingen per week, gewicht en beste prestatie per oefening.
-import { h, nl, back, pageHead, tile, progress, listRow } from '../ui.js';
+import { h, nl, backHead, tile, progress, listRow } from '../ui.js';
 import * as store from '../store.js';
 import * as ts from '../training/training-store.js';
 import * as ms from '../measure-store.js';
@@ -11,7 +11,7 @@ export function renderProgress() {
   const p = progressOf(ts.training().sessions, today());
   const trend = weightTrend(ms.measurements(), store.get().profile);
   const max = Math.max(3, ...p.weeks.map((w) => w.n));
-  return h('div', { class: 'page' }, back(), pageHead('Training', 'Vooruitgang'),
+  return h('div', { class: 'page' }, backHead('Vooruitgang'),
     h('div', { class: 'stats-row' }, tile(p.trainings, 'trainingen'), tile(`${nl(p.minutes / 60, 1)} u`, 'getraind'), tile(ts.streak(), 'op rij')),
     h('div', { class: 'stats-row' }, tile(p.records, 'oefeningen beter'), tile(signedKg(trend?.total), 'gewicht sinds start'),
       tile(p.exercises.length, 'oefeningen gedaan')),

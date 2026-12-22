@@ -50,9 +50,14 @@ try {
   fresh('2027-01-11', home()); ts.ensureTraining(); await go('#/training/doe/2027-01-11'); btn(/Start klok/).click(); NOW += 200000; await wait(500);
   check('oefenklok loopt door met het scherm op slot', /Stap 2 van/.test(document.querySelector('.wo-segs').getAttribute('aria-label')));
   // onderblad weg bij navigeren
-  fresh('2027-01-11', home()); await go('#/profiel'); await go('#/vandaag'); btn(/sport/i)?.click(); await wait();
+  fresh('2027-01-11', home()); await go('#/profiel'); await go('#/vandaag'); document.querySelector('.hero-more')?.click(); await wait();
   const open = document.querySelectorAll('.sheet-wrap').length; await go('#/training');
   check('open keuzeblad verdwijnt bij navigeren', open === 1 && !document.querySelector('.sheet-wrap'), open);
+  // dagenstrook: opzij vegen = andere week
+  await go('#/vandaag/2027-01-13');
+  const swipe = async (from, to) => { for (const [t, x] of [['pointerdown', from], ['pointerup', to]]) document.querySelector('.ds-day').dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x })); await wait(); };
+  await swipe(300, 290); const stay = location.hash; await swipe(300, 100); const nextWeek = location.hash; await swipe(100, 300);
+  check('vegen over de dagen: volgende en vorige week', stay === '#/vandaag/2027-01-13' && nextWeek === '#/vandaag/2027-01-20' && location.hash === stay, nextWeek);
   await go('#/week/2027-02-01'); check('kop: over 3 weken', text().includes('Over 3 weken'));
   // elk scherm opent zonder fout, met zwemmen (standaard) en thuistraining
   const broken = [];
