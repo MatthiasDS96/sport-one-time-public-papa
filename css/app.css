@@ -13,6 +13,8 @@
   --orange: #FF7A1A;
   --gold: #FFC94D;
   --blue: #3DA9FF;
+  --purple: #B48CFF;
+  --pink: #FF8FC7;
   --green: #3DDC84;
   --red: #FF4D5E;
   --radius: 24px;
@@ -171,9 +173,9 @@ h3 { margin: 0; font-size: 18px; }
 .card > .meal { background: none; border-radius: 0; padding: 9px 0; margin: 0; border-top: 1px solid var(--border); }
 .card > .meal:first-child { border-top: 0; padding-top: 0; }
 .card > .meal .icon-btn { background: none; color: var(--muted); margin-right: -12px; }
+.tip .fact { align-items: center; }
 .card > .meal > .check:first-child { width: 28px; height: 28px; }
 .card > .meal > .check:first-child .icon { width: 16px; height: 16px; }
-.meal-side { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .day { padding: 16px 18px 6px; }
 .day-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
 .day-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
@@ -201,8 +203,18 @@ h3 { margin: 0; font-size: 18px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 .chips.scroll { flex-wrap: nowrap; gap: 6px; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
 .chips.scroll::-webkit-scrollbar { display: none; }
-.chip-btn { flex: none; min-height: 44px; padding: 0 15px; border-radius: 14px; background: var(--card); color: var(--muted); font-weight: 700; font-size: 15px; }
-.chip-btn.on { background: var(--text); color: var(--on-accent); }
+.chip-btn { flex: none; min-height: 44px; padding: 0 12px; border-radius: 14px; background: var(--k-soft); color: var(--k); font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.chip-btn .icon { width: 18px; height: 18px; }
+.chip-btn.on { background: var(--k); color: var(--on-accent); }
+/* kleur per soort eten */
+.k-ontbijt { --k: var(--gold); --k-soft: rgba(255, 201, 77, 0.15); }
+.k-prep { --k: var(--accent); --k-soft: rgba(198, 255, 61, 0.13); }
+.k-vers { --k: #FF9A4D; --k-soft: rgba(255, 122, 26, 0.17); }
+.k-snack { --k: var(--blue); --k-soft: rgba(61, 169, 255, 0.17); }
+.k-buiten { --k: var(--pink); --k-soft: rgba(255, 143, 199, 0.15); }
+.art { width: 44px; height: 44px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--k-soft); color: var(--k); }
+.day-head h2[class] { color: var(--k); }
+
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 99px; background: rgba(255,255,255,0.08); font-size: 13px; }
 .chip.accent { background: rgba(198, 255, 61, 0.15); color: var(--accent); }
 

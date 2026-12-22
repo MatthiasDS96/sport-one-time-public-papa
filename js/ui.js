@@ -108,6 +108,13 @@ export function nl(n, digits = 0) {
   return Number(n).toLocaleString('nl-BE', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
 
+/** "480 kcal · 12 g eiwit" (eiwit enkel als het gekend is). */
+export const kcalP = (m) => `${nl(m.kcal)} kcal${m.p ? ` · ${m.p} g eiwit` : ''}`;
+
+/** Soort eten → icoon; elke soort heeft een eigen kleur (`k-…` in app.css). */
+export const KIND_ICONS = { ontbijt: 'today', prep: 'box', vers: 'flame', snack: 'heart', buiten: 'office' };
+export const kindArt = (kind, ic = KIND_ICONS[kind]) => h('span', { class: `art k-${kind}` }, icon(ic));
+
 /** Onderaan verschijnend meldingetje. */
 export function toast(text) {
   const t = h('div', { class: 'toast' }, text);

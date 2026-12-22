@@ -1,5 +1,5 @@
 // Vrije modus: eten zelf ingeven t.o.v. een dagbudget; het weekmenu blijft als voorstel.
-import { h, icon, energyCard, progress, nl, sheet, toast, titleHead, dayStrip, weekName, SWIPE_HINT, actionTile, tileGrid, choices, segmented, decimal, numInput, submit, toggleIn } from '../ui.js';
+import { h, icon, kcalP, kindArt, energyCard, progress, nl, sheet, toast, titleHead, dayStrip, weekName, SWIPE_HINT, actionTile, tileGrid, choices, segmented, decimal, numInput, submit, toggleIn } from '../ui.js';
 import * as fs from '../nutrition/food-store.js';
 import * as ts from '../training/training-store.js';
 import { MEALS, unitsFor, SNACK_MAX, recount, treats, treatKcal, treatNudge, mealAt, freeBudget, freeTotals, matchFoods, portion, dayAllowance, suggest, mealFor, stomachTips, estimate, ESTIMATE_KINDS, ESTIMATE_SIZES, ESTIMATE_EXTRAS } from '../nutrition/free.js';
@@ -10,11 +10,13 @@ import { QUICK_FOODS } from '../data/quick-foods.js';
 import { mondayOf, dayName, today, dayIndex, shortDate } from '../dates.js';
 import { row } from './today.js';
 
+const MEAL_KIND = { ontbijt: 'ontbijt', middag: 'prep', avond: 'vers', tussendoor: 'snack' }; // kleur en icoon per maaltijd
+
 /** Wat je die dag at als rijen (tik = aanpassen), per maaltijd. */
 function eatenRows(date, rerender) {
   const items = fs.dayLog(date).food || [];
   const rows = MEALS.flatMap(([key, label]) => items.map((x, i) => [x, i]).filter(([x]) => (x.meal || 'tussendoor') === key)
-    .map(([x, i]) => row({ slot: label, name: x.name, done: true, side: nl(x.kcal),
+    .map(([x, i]) => row({ check: kindArt(MEAL_KIND[key]), slot: label, name: x.name, done: true, meta: kcalP(x),
       target: () => editSheet(date, i, rerender), remove: () => { fs.removeFood(date, i); rerender(); } })));
   return rows;
 }
@@ -31,7 +33,7 @@ export function freeFood(date, rerender, tiles) {
   const done = !!fs.dayLog(date).done;
   const meal = date === today() ? mealNow() : 'avond';
   return [
-    energyCard(tot.kcal, a.kcal, [['Eiwit', tot.p, t.protein, 'var(--accent)']], // koolhydraten en vet zijn niet altijd gekend
+    energyCard(tot.kcal, a.kcal, [['Eiwit', tot.p, t.protein, 'var(--purple)']], // koolhydraten en vet zijn niet altijd gekend
       b.bonus ? h('div', { class: 'small muted' }, `Inclusief +${nl(b.bonus)} kcal voor extra beweging (de helft van ${nl(b.burned)}).`) : null,
       a.adj ? h('div', { class: 'small muted' }, `${a.adj < 0 ? '−' : '+'}${nl(Math.abs(a.adj))} kcal omdat je eerder deze week ${a.adj < 0 ? 'meer' : 'minder'} at dan je budget.`) : null,
       snacks > SNACK_MAX && !fs.foodSettings().treat ? h('div', { class: 'small warn' }, `${snacks} keer snoep, chips of koek vandaag: probeer hoogstens ${SNACK_MAX}. Een pudding, een boterham met hesp of een glas chocomelk mag gerust.`) : null,
@@ -47,8 +49,7 @@ export function freeFood(date, rerender, tiles) {
   ].flat(Infinity).filter(Boolean);
 }
 
-/** "480 kcal · 12 g eiwit" (eiwit enkel als het gekend is); in een voorbeeldvak met het getal vet. */
-const kcalP = (m) => `${nl(m.kcal)} kcal${m.p ? ` · ${m.p} g eiwit` : ''}`;
+/** Getal vet in een voorbeeldvak. */
 const showKcal = (el, m) => el.replaceChildren(h('b', {}, nl(m.kcal)), ` kcal · ${m.p || 0} g eiwit`);
 
 /** Maaltijd die past bij het huidige uur. */

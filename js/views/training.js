@@ -142,7 +142,7 @@ export function renderTrainingWeek(rerender, dateParam) {
 function dayRow(day) {
   const [name, meta] = dayInfo(day, day.type === 'SPORT' ? null : ts.resolveDay(day));
   return row({ slot: `${dayName(dayIndex(day.date))} ${parse(day.date).getDate()}, ${DAY_TYPES[day.type].toLowerCase()}${day.from ? `, verschoven van ${holiday(day.from) || longDate(day.from)}` : ''}`,
-    name, meta, target: `#/training/dag/${day.date}`, action: statusChip(ts.statusOn(day.date)) });
+    name, meta, target: `#/training/dag/${day.date}`, action: [statusChip(ts.statusOn(day.date)), icon('chevronR', 'muted')] });
 }
 
 export function renderTrainingDay(rerender, date) {
@@ -223,7 +223,7 @@ export function complaintsCard(date, day, rerender) {
   const gone = (c) => h('button', {
     class: 'btn ghost small',
     onclick: () => { ts.endComplaint(c.id); toast('Fijn!'); rerender(); },
-  }, 'Weer goed');
+  }, icon('x'), 'Weer goed');
   return h('div', { class: 'card tip' },
     h('h2', {}, 'Rekening houden met'),
     cs.map((c) => h('div', { class: 'fact' }, h('span', {}, complaintName(c), c.until ? h('span', { class: 'muted small' }, ` · t.e.m. ${shortDate(c.until)}`) : null), gone(c))),

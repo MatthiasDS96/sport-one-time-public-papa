@@ -9,14 +9,14 @@ import { reviewMonday } from './review.js';
 import * as ms from '../measure-store.js';
 import * as store from '../store.js';
 
-/** Rij voor een maaltijd of activiteit: [vinkje] tekst [kcal (`side`), pijltje of verwijderknop]. target = href, functie of { remove }; `remove` = ook verwijderknop naast een link */
-export function row({ check, slot, name, meta, side, target, done, remove = target?.remove, action }) {
+/** Rij voor een maaltijd of activiteit: [vinkje of icoon] tekst [`action`, verwijderknop of pijltje]. target = href, functie of { remove }; `remove` = ook verwijderknop naast een link */
+export function row({ check, slot, name, meta, target, done, remove = target?.remove, action }) {
   const body = [slot ? h('div', { class: 'meal-slot' }, slot) : null, h('div', { class: 'meal-name' }, name), meta ? h('div', { class: 'meal-meta' }, meta) : null];
   return h('div', { class: `meal ${done ? 'done' : ''}` }, check,
     typeof target === 'string' ? h('a', { class: 'meal-body', href: target }, body)
       : typeof target === 'function' ? h('button', { class: 'meal-body', onclick: target }, body)
         : h('div', { class: 'meal-body' }, body),
-    side != null ? h('span', { class: 'meal-side' }, side) : null, action, remove ? h('button', { class: 'icon-btn', 'aria-label': 'Verwijderen', onclick: remove }, icon('x')) : side == null && target ? icon('chevronR', 'muted') : null);
+    action, remove ? h('button', { class: 'icon-btn', 'aria-label': 'Verwijderen', onclick: remove }, icon('x')) : !action && target ? icon('chevronR', 'muted') : null);
 }
 
 export function renderToday(rerender, dateParam) {

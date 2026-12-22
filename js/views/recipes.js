@@ -1,4 +1,4 @@
-import { h, icon, chip, nl, toast, backHead, macroTiles, toggleIn, infoBtn, stepper, sheet, segmented, choices, submit, numInput, decimal } from '../ui.js';
+import { h, icon, chip, nl, kcalP, kindArt, KIND_ICONS, toast, backHead, macroTiles, toggleIn, infoBtn, stepper, sheet, segmented, choices, submit, numInput, decimal } from '../ui.js';
 import * as store from '../store.js';
 import { FOODS } from '../data/foods.js';
 import { RECIPES } from '../data/recipes.js';
@@ -13,11 +13,13 @@ export function recipeLink(id, factor = 1, portions = 1) {
   return `#/recept/${id}${q.length ? `?${q.join('&')}` : ''}`;
 }
 
-const FILTERS = [
-  ['Ontbijt', (r) => r.type === 'ontbijt'],
-  ['Middag', (r) => r.lunch],
-  ['Warm eten', (r) => r.type === 'hoofd' && !r.lunch],
-  ['Snacks', (r) => r.type === 'snack'],
+/** Soort recept voor kleur en icoon. */
+const kindOf = (r) => (r.type !== 'hoofd' ? r.type : r.lunch ? 'prep' : 'vers');
+const FILTERS = [ // [naam, filter, soort]
+  ['Ontbijt', (r) => r.type === 'ontbijt', 'ontbijt'],
+  ['Middag', (r) => r.lunch, 'prep'],
+  ['Warm eten', (r) => r.type === 'hoofd' && !r.lunch, 'vers'],
+  ['Snacks', (r) => r.type === 'snack', 'snack'],
 ];
 let active = 0; // gekozen soort
 let search = ''; // zoekterm (blijft staan bij terugkeren)
@@ -29,12 +31,12 @@ export function renderRecipes() {
   const excluded = excludedIds();
   const line = (r) => {
     const m = recipeMacros(r), off = excluded.includes(r.id);
-    return row({ name: r.name, meta: [r.minutes ? `${r.totalMinutes || r.minutes} min` : null, off ? h('div', { class: 'warn' }, 'Wordt niet voorgesteld') : null],
-      side: nl(m.kcal), target: recipeLink(r.id), done: off, action: icon('chevronR', 'muted') });
+    return row({ name: r.name, check: kindArt(kindOf(r)), meta: [`${kcalP(m)}${r.minutes ? ` · ${r.totalMinutes || r.minutes} min` : ''}`, off ? h('div', { class: 'warn' }, 'Wordt niet voorgesteld') : null],
+      target: recipeLink(r.id), done: off });
   };
   // zoekveld blijft staan (anders sluit iOS bij elke letter het toetsenbord), enkel de lijst wisselt
   const list = h('div', { class: 'card day' });
-  const chips = FILTERS.map(([label], i) => h('button', { class: 'chip-btn', onclick: () => { active = i; search = ''; input.value = ''; draw(); } }, label));
+  const chips = FILTERS.map(([label, , kind], i) => h('button', { class: `chip-btn k-${kind}`, onclick: () => { active = i; search = ''; input.value = ''; draw(); } }, icon(KIND_ICONS[kind]), label));
   const clear = h('button', { class: 'icon-btn small-btn search-clear', 'aria-label': 'Zoekterm wissen',
     onclick: () => { search = ''; input.value = ''; draw(); input.focus(); } }, icon('x'));
   const input = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Zoek op naam of ingrediënt', enterkeyhint: 'search', value: search,
@@ -43,7 +45,7 @@ export function renderRecipes() {
     const all = !!search.trim(), found = matchFoods(search, all ? RECIPES : RECIPES.filter(FILTERS[active][1]), recipeText);
     clear.hidden = !search;
     chips.forEach((c, i) => c.classList.toggle('on', !all && i === active));
-    list.replaceChildren(h('div', { class: 'day-head' }, h('h2', {}, all ? 'Gevonden' : FILTERS[active][0]),
+    list.replaceChildren(h('div', { class: 'day-head' }, h('h2', { class: all ? '' : `k-${FILTERS[active][2]}` }, all ? 'Gevonden' : FILTERS[active][0]),
       h('span', { class: 'muted small' }, `${found.length} ${found.length === 1 ? 'recept' : 'recepten'}`)), ...found.map(line));
   };
   draw();
